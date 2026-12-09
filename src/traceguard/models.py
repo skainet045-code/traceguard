@@ -5,6 +5,28 @@ from typing import Any, Mapping
 from uuid import uuid4
 
 
+class FrozenDict(dict):
+    """JSON-serializable dictionary that rejects mutation."""
+
+    def _immutable(self, *args, **kwargs):
+        raise TypeError("action arguments are immutable")
+
+    __setitem__ = __delitem__ = clear = pop = popitem = setdefault = update = _immutable
+    __ior__ = _immutable
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        # Build through dict.__init__ so FrozenDict's mutation guard is bypassed
+        # only during construction, never after the instance escapes.
+        return FrozenDict({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        raise TypeError("action arguments must contain only JSON-compatible values")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class ActionRequest:
     actor: str
@@ -21,6 +43,7 @@ class ActionRequest:
                 raise ValueError(f"{name} must be a non-empty string")
         if not isinstance(self.arguments, Mapping):
             raise TypeError("arguments must be a mapping")
+        object.__setattr__(self, "arguments", _freeze(self.arguments))
 
 
 @dataclass(frozen=True, slots=True)
