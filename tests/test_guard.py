@@ -66,3 +66,21 @@ def test_audit_chain_verifies_and_detects_edit(tmp_path):
 def test_request_requires_identity_fields():
     with pytest.raises(ValueError):
         make_request(actor=" ")
+
+
+
+def test_unnamed_rules_receive_distinct_stable_ids():
+    policy = PolicyEngine([
+        PolicyRule("allow", tool="github"),
+        PolicyRule("deny", tool="github", operation="delete"),
+    ])
+    decision = policy.evaluate(make_request(operation="delete"))
+    assert decision.matched_rules == ("rule-1", "rule-2")
+
+
+def test_duplicate_explicit_rule_ids_are_rejected():
+    with pytest.raises(ValueError, match="explicit rule_id"):
+        PolicyEngine([
+            PolicyRule("allow", rule_id="same"),
+            PolicyRule("deny", rule_id="same"),
+        ])
