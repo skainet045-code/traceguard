@@ -1,12 +1,13 @@
 """Core immutable request and decision models."""
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 from uuid import uuid4
 
 
 class FrozenDict(dict):
-    """JSON-serializable dictionary that rejects mutation."""
+    """JSON-serializable dictionary that rejects ordinary mutation."""
 
     def _immutable(self, *args, **kwargs):
         raise TypeError("action arguments are immutable")
@@ -15,16 +16,27 @@ class FrozenDict(dict):
     __ior__ = _immutable
 
 
-def _freeze(value: Any) -> Any:
+def _freeze(value: Any, *, path: str = "arguments") -> Any:
+    """Validate JSON data while taking a detached, recursively frozen snapshot."""
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise TypeError(f"{path} must not contain NaN or infinity")
+        return value
     if isinstance(value, Mapping):
-        # Build through dict.__init__ so FrozenDict's mutation guard is bypassed
-        # only during construction, never after the instance escapes.
-        return FrozenDict({key: _freeze(item) for key, item in value.items()})
+        frozen = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise TypeError(f"{path} object keys must be strings")
+            frozen[key] = _freeze(item, path=f"{path}.{key}")
+        return FrozenDict(frozen)
     if isinstance(value, (list, tuple)):
-        return tuple(_freeze(item) for item in value)
-    if isinstance(value, (set, frozenset)):
-        raise TypeError("action arguments must contain only JSON-compatible values")
-    return value
+        return tuple(_freeze(item, path=f"{path}[{index}]") for index, item in enumerate(value))
+    raise TypeError(
+        f"{path} must contain only JSON-compatible values "
+        "(null, string, boolean, finite number, array, or object)"
+    )
 
 
 @dataclass(frozen=True, slots=True)
