@@ -34,7 +34,7 @@ alongside existing agent frameworks and infrastructure.
 Requires Python 3.11+.
 
 ```bash
-python -m pip install -e ".[dev,mcp]"
+python -m pip install -e ".[dev,mcp,signing]"
 pytest
 traceguard lint --policy examples/policy.json --strict
 traceguard test --policy examples/policy.json --cases examples/policy-tests.json
@@ -218,7 +218,7 @@ See [SECURITY.md](SECURITY.md).
 - [Official MCP SDK demo and security notes](docs/mcp-sdk-demo.md)
 - [Policy linting](docs/policy-linting.md)
 - [Policy regression testing](docs/policy-testing.md)
-- [One-time approval grants](docs/approval-grants.md)
+- [One-time approval grants](docs/approval-grants.md)\n- [Signed audit checkpoints](docs/audit-checkpoints.md)
 - [Runnable approval demo](docs/approval-demo.md)
 
 ## Roadmap
@@ -233,7 +233,7 @@ See [SECURITY.md](SECURITY.md).
 - [x] SDK-neutral MCP tool-call adapter
 - [x] Official MCP Python SDK v2 HTTP demo and integration tests
 - [x] JSON policy regression test harness and CI command
-- [ ] External signed audit checkpointing
+- [x] Ed25519-signed audit checkpoints with offline public-key verification
 - [x] OpenTelemetry policy-decision spans and optional OTLP/HTTP exporter example
 - [ ] Buyer-validated gateway/framework integrations
 - [ ] Stable release after independent integration review
