@@ -113,3 +113,9 @@ def test_load_policy_rejects_unknown_fields(tmp_path):
     }), encoding="utf-8")
     with pytest.raises(ValueError, match="unknown fields"):
         load_policy(policy_file)
+
+
+
+def test_policy_rule_rejects_non_string_effect():
+    with pytest.raises(ValueError, match="effect"):
+        PolicyRule(effect=[])
