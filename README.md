@@ -174,6 +174,10 @@ introspection. The HTTP SDK path is tested in CI. See
 [immutable request execution](docs/immutable-request-execution.md), and
 [the SDK demo notes](docs/mcp-sdk-demo.md).
 
+## LangChain integration
+
+An optional adapter wraps LangChain `StructuredTool` functions with bound policy execution. Actor identity is captured from trusted host context, not model arguments. See [LangChain integration](docs/langchain-integration.md) and run `python examples/langchain_guarded_tools.py` after installing `.[langchain]`.
+
 ## OpenTelemetry
 
 Optionally emit policy decision spans to the OpenTelemetry pipeline already
