@@ -24,9 +24,9 @@ pytest
 ```
 
 ```python
-from traceguard import ActionRequest, Guard, PolicyEngine, PolicyRule, SQLiteAuditLog
+from traceguard import ActionRequest, Guard, PolicyEngine, PolicyRule, SQLiteAuditLog, load_policy
 
-policy = PolicyEngine([
+policy = load_policy("examples/policy.json")\n\n# Or construct policies in Python:\npolicy = PolicyEngine([
     PolicyRule(effect="deny", tool="shell", operation="*", resource="*"),
     PolicyRule(effect="allow", tool="github", operation="read", resource="*"),
     PolicyRule(effect="require_approval", tool="github", operation="delete", resource="*"),
@@ -87,7 +87,7 @@ Report vulnerabilities privately to the repository owner; do not publish exploit
 
 ## Roadmap
 
-- [x] Deterministic policy evaluation with default-deny
+- [x] Deterministic policy evaluation with default-deny\n- [x] Strict JSON policy loader (rejects unknown fields)
 - [x] Guarded execution wrapper
 - [x] Local hash-linked audit log
 - [x] Unit tests and CI
