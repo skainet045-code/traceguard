@@ -10,10 +10,10 @@ calls. It evaluates a normalized action request and returns one of:
 - `require_approval`: execution must not proceed until a trusted approval
   component authorizes this exact action.
 
-The Python package includes a deterministic policy engine, guarded callable
-execution, a local SQLite audit log, a JSON policy regression test runner,
-signed one-time approval grants, an SDK-neutral MCP adapter, and an optional
-official MCP Python SDK v2 HTTP demo.
+The Python package includes deterministic policy evaluation, immutable action
+snapshots, bound guarded execution, a local SQLite audit log, policy linting
+and regression tests, signed one-time approval grants, an SDK-neutral MCP
+adapter, and an optional official MCP Python SDK v2 HTTP demo.
 
 ## Request path
 
@@ -24,7 +24,10 @@ Agent / application
 Trusted host context + validated tool arguments
        |
        v
-TraceGuard adapter / Guard.execute
+Detached immutable ActionRequest snapshot
+       |
+       v
+TraceGuard adapter / Guard.execute_bound
        |
        v
 Policy engine (default deny; deny overrides approval)
@@ -39,14 +42,14 @@ Policy engine (default deny; deny overrides approval)
        +---- allow -------------------> audit decision
                                               |
                                               v
-                                      invoke tool callable
+                              invoke callback with same snapshot
                                               |
                                               v
                                          tool result
 ```
 
 The policy engine evaluates every matching rule. Deny overrides approval,
-approval overrides allow, and no match defaults to deny. Guarded execution
+approval overrides allow, and no match defaults to deny. Bound execution
 audits the decision before invoking the operation. For approval-required
 actions, the grant is validated and its nonce consumed atomically before
 execution.
@@ -72,7 +75,8 @@ execution.
 | Threat | Current mitigation | Remaining gap |
 |---|---|---|
 | Agent attempts unapproved destructive action | Default-deny, deny-overrides, guarded execution | Direct call paths can bypass the guard |
-| Broad allow accidentally overlaps a deny | Deny-overrides semantics | Policy review and realistic tests still required |
+| Caller mutates arguments after policy evaluation | Detached immutable request snapshots; bound callback receives the checked snapshot | Legacy zero-argument callbacks can close over mutable state |
+| Broad allow accidentally overlaps a deny | Deny-overrides semantics and policy linting | Policy review and realistic tests still required |
 | Approval-required action executes without grant | Guard refuses execution | Human approval UX and approver authentication belong to host app |
 | Approval grant is altered or reused | HMAC signature, action/policy binding, expiry, atomic SQLite nonce | Key compromise or nonce DB rollback/tampering is out of scope |
 | Raw tool arguments leak through logs | Store digest, not raw arguments | Digest may reveal equality or low-entropy values |
@@ -82,6 +86,24 @@ execution.
 | Spoofed actor identity | MCP example reads SDK-verified token context | Host must implement real token verification and scope/audience checks |
 | Tool credential theft | Not solved in core | Use scoped credentials and keep secrets outside agent context |
 | Policy/config tampering | Strict parser and versioned policy decisions | Signed policy bundles and protected deployment are not implemented |
+
+## Immutable request snapshots and bound execution
+
+`ActionRequest` copies the top-level and nested mappings into immutable
+JSON-compatible mappings and converts arrays to tuples. Mutating the original
+caller-owned input after construction does not change the request used for
+policy matching, approval digest calculation or audit hashing.
+
+`Guard.execute_bound()` passes that exact request object to the operation
+callback. `MCPToolAdapter.invoke_bound()` forwards its immutable argument
+mapping to the upstream tool handler. Security-sensitive integrations should
+use these APIs and derive all arguments from the callback parameter.
+
+The older `execute()` and adapter `invoke()` interfaces remain for backwards
+compatibility. Their zero-argument callbacks can still close over mutable
+external state, so TraceGuard cannot guarantee those external values match the
+checked snapshot. Bound execution also cannot prevent direct bypass calls,
+host-process compromise, or mutable behavior inside the downstream client.
 
 ## Approval grant design
 
@@ -136,16 +158,18 @@ that capability is not currently implemented.
 4. Missing policy match denies.
 5. The decision and policy version are auditable before the operation runs.
 6. Raw arguments and secrets are not persisted by default.
-7. MCP adapter tests prove denied calls never reach the fake upstream.
-8. Identity comes from trusted host context, never model tool arguments.
+7. Bound execution uses the same immutable request snapshot evaluated by policy.
+8. MCP adapter tests prove denied calls never reach the fake upstream.
+9. Identity comes from trusted host context, never model tool arguments.
 
 ## MCP adapter contract
 
 The SDK-neutral adapter wraps a tool handler and:
 - obtains actor identity from authenticated host/session metadata;
-- maps tool name, operation, resource and validated arguments into ActionRequest;
+- snapshots validated arguments before resource resolution;
+- maps tool name, operation, resource and immutable arguments into ActionRequest;
 - evaluates policy and records the decision before forwarding;
-- forwards only on explicit allow;
+- forwards only on explicit allow, passing the checked immutable arguments;
 - fails closed on identity resolver errors and invalid arguments;
 - supports sync and awaitable upstream callables.
 
@@ -162,6 +186,7 @@ security boundary.
 - Use least-privilege tool credentials even behind TraceGuard.
 - Restrict write access to policy, signing key, audit DB and nonce DB.
 - Ensure all sensitive tool call paths pass through the guard.
+- Prefer bound execution APIs; do not close over mutable argument payloads.
 - Export periodic audit checkpoints to a separate trust domain before
   claiming stronger tamper evidence.
 - Test failure modes and rollback/recovery behavior in the host integration.
