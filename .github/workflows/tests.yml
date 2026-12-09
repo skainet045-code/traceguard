@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e ".[dev,mcp,otel,otel-otlp]"
+      - run: python -m pip install -e ".[dev,mcp,otel,otel-otlp,signing]"
       - run: python -m compileall -q src tests examples
       - run: pytest
       - run: traceguard lint --policy examples/policy.json --strict
