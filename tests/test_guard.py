@@ -84,3 +84,32 @@ def test_duplicate_explicit_rule_ids_are_rejected():
             PolicyRule("allow", rule_id="same"),
             PolicyRule("deny", rule_id="same"),
         ])
+
+
+
+def test_load_policy_json(tmp_path):
+    import json
+    from traceguard import load_policy
+
+    policy_file = tmp_path / "policy.json"
+    policy_file.write_text(json.dumps({
+        "version": "test-v2",
+        "rules": [
+            {"effect": "allow", "tool": "github", "operation": "read"}
+        ],
+    }), encoding="utf-8")
+    policy = load_policy(policy_file)
+    assert policy.version == "test-v2"
+    assert policy.evaluate(make_request()).effect == "allow"
+
+
+def test_load_policy_rejects_unknown_fields(tmp_path):
+    import json
+    from traceguard import load_policy
+
+    policy_file = tmp_path / "policy.json"
+    policy_file.write_text(json.dumps({
+        "rules": [{"effect": "allow", "tool": "github", "allow_everything": True}]
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown fields"):
+        load_policy(policy_file)
