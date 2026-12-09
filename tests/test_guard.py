@@ -1,3 +1,6 @@
+import json
+import sqlite3
+
 import pytest
 
 from traceguard import (
@@ -57,10 +60,36 @@ def test_audit_chain_verifies_and_detects_edit(tmp_path):
     guard.check(make_request())
     assert audit.verify()
 
-    import sqlite3
     with sqlite3.connect(path) as db:
         db.execute("UPDATE audit_events SET reason = 'edited' WHERE seq = 1")
     assert not audit.verify()
+
+
+def test_audit_jsonl_export_contains_verified_metadata_only(tmp_path):
+    db_path = tmp_path / "audit.db"
+    audit = SQLiteAuditLog(db_path)
+    guard = Guard(PolicyEngine([PolicyRule("allow", tool="github")]), audit)
+    guard.check(make_request(arguments={"secret": "never-export-this"}))
+    output = tmp_path / "audit.jsonl"
+
+    assert audit.export_jsonl(output) == 1
+    event = json.loads(output.read_text(encoding="utf-8"))
+    assert event["effect"] == "allow"
+    assert len(event["arguments_sha256"]) == 64
+    assert "secret" not in output.read_text(encoding="utf-8")
+    assert audit.verify()
+
+
+def test_audit_export_refuses_invalid_chain_and_database_overwrite(tmp_path):
+    db_path = tmp_path / "audit.db"
+    audit = SQLiteAuditLog(db_path)
+    audit.append(make_request(), PolicyEngine([]).evaluate(make_request()))
+    with sqlite3.connect(db_path) as db:
+        db.execute("UPDATE audit_events SET reason = 'tampered' WHERE seq = 1")
+    with pytest.raises(ValueError, match="invalid audit chain"):
+        audit.export_jsonl(tmp_path / "bad.jsonl")
+    with pytest.raises(ValueError, match="must not be the SQLite database"):
+        audit.export_jsonl(db_path)
 
 
 def test_request_requires_identity_fields():
@@ -86,8 +115,6 @@ def test_duplicate_explicit_rule_ids_are_rejected():
 
 
 def test_load_policy_json(tmp_path):
-    import json
-
     policy_file = tmp_path / "policy.json"
     policy_file.write_text(json.dumps({
         "version": "test-v2",
@@ -101,8 +128,6 @@ def test_load_policy_json(tmp_path):
 
 
 def test_load_policy_rejects_unknown_fields(tmp_path):
-    import json
-
     policy_file = tmp_path / "policy.json"
     policy_file.write_text(json.dumps({
         "rules": [{"effect": "allow", "tool": "github", "allow_everything": True}]
