@@ -121,5 +121,5 @@ class SQLiteAuditLog:
             json.dumps(dict(zip(_EVENT_COLUMNS, row)), sort_keys=True, ensure_ascii=False)
             for row in rows
         ]
-        target.write_text("".join(line + "\\n" for line in lines), encoding="utf-8")
+        target.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
         return len(rows)
