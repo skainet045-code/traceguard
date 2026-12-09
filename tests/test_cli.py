@@ -39,3 +39,48 @@ def test_lint_cli_fails_on_unrestricted_allow(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 1
+
+
+def test_checkpoint_cli_round_trip(tmp_path, monkeypatch, capsys):
+    from traceguard.cli import main
+
+    private = tmp_path / "private.key"
+    public = tmp_path / "public.key"
+    db = tmp_path / "audit.db"
+    checkpoint = tmp_path / "checkpoint.json"
+
+    monkeypatch.setattr(sys, "argv", [
+        "traceguard", "keygen", "--private-key", str(private),
+        "--public-key", str(public),
+    ])
+    main()
+    assert private.stat().st_size == 32
+    assert public.stat().st_size == 32
+
+    monkeypatch.setattr(sys, "argv", [
+        "traceguard", "checkpoint", "--db", str(db),
+        "--private-key", str(private), "--output", str(checkpoint),
+    ])
+    main()
+    monkeypatch.setattr(sys, "argv", [
+        "traceguard", "verify-checkpoint", "--checkpoint", str(checkpoint),
+        "--public-key", str(public),
+    ])
+    main()
+    assert "Checkpoint signature valid." in capsys.readouterr().out
+
+
+def test_checkpoint_cli_rejects_duplicate_json_keys(tmp_path, monkeypatch):
+    private = tmp_path / "private.key"
+    public = tmp_path / "public.key"
+    checkpoint = tmp_path / "checkpoint.json"
+    private.write_bytes(b"x" * 32)
+    public.write_bytes(b"x" * 32)
+    checkpoint.write_text('{"format":"x","format":"y"}', encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", [
+        "traceguard", "verify-checkpoint", "--checkpoint", str(checkpoint),
+        "--public-key", str(public),
+    ])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
