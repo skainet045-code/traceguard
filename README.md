@@ -112,11 +112,22 @@ The command checks expected effects and optional matched rule IDs, exits
 non-zero on mismatches, and rejects unknown or duplicate JSON keys. It runs in
 GitHub Actions CI. See [policy testing](docs/policy-testing.md).
 
-## Audit log
+## Audit log and export
 
 The SQLite log records decisions, action identifiers, timestamps, policy
 version, and a SHA-256 digest of canonicalized arguments. It does not store raw
 argument values.
+
+Verify the chain and export a verified JSON Lines copy:
+
+```bash
+traceguard verify --db traceguard.db
+traceguard export --db traceguard.db --output audit.jsonl
+```
+
+Export refuses to write if the chain is invalid. The JSONL contains event
+metadata, hashes and policy decisions, but never raw tool arguments. Protect
+the exported file as security-sensitive operational data.
 
 The hash-linked log is **tamper-evident, not tamper-proof**. An attacker able
 to rewrite the complete database can recompute the chain. For stronger
@@ -175,12 +186,12 @@ See [SECURITY.md](SECURITY.md).
 - [x] Deterministic policy evaluation with default-deny and deny-overrides
 - [x] Strict JSON policy loader (unknown and duplicate keys rejected)
 - [x] Guarded execution wrapper
-- [x] Local hash-linked audit log and verification CLI
+- [x] Local hash-linked audit log, verification CLI and verified JSONL export
 - [x] Signed, expiring, action-bound, single-use approval grants
 - [x] SDK-neutral MCP tool-call adapter
 - [x] Official MCP Python SDK v2 HTTP demo and integration tests
 - [x] JSON policy regression test harness and CI command
-- [ ] External audit checkpointing
+- [ ] External signed audit checkpointing
 - [ ] OpenTelemetry events/export
 - [ ] Buyer-validated gateway/framework integrations
 - [ ] Stable release after independent integration review
