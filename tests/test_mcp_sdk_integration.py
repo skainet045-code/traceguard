@@ -1,12 +1,15 @@
 """End-to-end tests through the official MCP Python SDK Streamable HTTP stack."""
 
 import asyncio
+import sys
+from pathlib import Path
 
 import httpx2
 
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from examples import mcp_sdk_server as demo
 
 
