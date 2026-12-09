@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add a runnable official MCP Python SDK v2 Streamable HTTP integration demo.
+- Derive the policy actor from the SDK-verified bearer-token principal, not model tool arguments.
+- Add SDK-level HTTP integration tests for allowed and default-denied tool calls.
+- Add an optional MCP SDK dependency extra and run integration tests in CI.
+
+## Unreleased
+
 - Add an SDK-neutral MCP tool-call adapter with trusted-context actor resolution and fail-closed forwarding.
 - Add fake-upstream tests proving deny and approval-required decisions never reach the upstream callable.
 - Document MCP integration wiring and trust boundaries.
