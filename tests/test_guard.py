@@ -83,7 +83,8 @@ def test_audit_jsonl_export_contains_verified_metadata_only(tmp_path):
 def test_audit_export_refuses_invalid_chain_and_database_overwrite(tmp_path):
     db_path = tmp_path / "audit.db"
     audit = SQLiteAuditLog(db_path)
-    audit.append(make_request(), PolicyEngine([]).evaluate(make_request()))
+    request = make_request()
+    audit.append(request, PolicyEngine([]).evaluate(request))
     with sqlite3.connect(db_path) as db:
         db.execute("UPDATE audit_events SET reason = 'tampered' WHERE seq = 1")
     with pytest.raises(ValueError, match="invalid audit chain"):
@@ -150,3 +151,34 @@ def test_load_policy_rejects_duplicate_json_keys(tmp_path, source):
 def test_policy_rule_rejects_non_string_effect():
     with pytest.raises(ValueError, match="effect"):
         PolicyRule(effect=[])
+
+
+def test_action_arguments_are_detached_from_caller_and_immutable():
+    original = {"nested": {"items": ["safe"]}}
+    request = make_request(arguments=original)
+    original["nested"]["items"][0] = "changed"
+    original["new"] = "injected"
+
+    assert request.arguments["nested"]["items"] == ("safe",)
+    assert "new" not in request.arguments
+    with pytest.raises(TypeError, match="immutable"):
+        request.arguments["new"] = "blocked"
+    with pytest.raises(TypeError, match="immutable"):
+        request.arguments["nested"]["injected"] = True
+
+
+def test_bound_execution_uses_exact_immutable_request_snapshot(tmp_path):
+    original = {"target": "reports/quarterly"}
+    request = make_request(arguments=original)
+    original["target"] = "secrets/admin"
+    guard = make_guard(tmp_path, [
+        PolicyRule("allow", tool="github", operation="read",
+                   resource="repo:acme/docs")
+    ])
+    observed = []
+    result = guard.execute_bound(
+        request,
+        lambda checked: observed.append(checked.arguments["target"]) or "executed",
+    )
+    assert result == "executed"
+    assert observed == ["reports/quarterly"]
