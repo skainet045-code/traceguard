@@ -1,4 +1,4 @@
-"""Load a TraceGuard policy from a JSON file."""
+"""Load and validate TraceGuard policies from JSON."""
 
 import json
 from pathlib import Path
@@ -10,15 +10,27 @@ _ALLOWED_TOP_LEVEL = {"version", "rules"}
 _ALLOWED_RULE_FIELDS = {"effect", "tool", "operation", "resource", "actor", "rule_id"}
 
 
-def load_policy(path: str | Path) -> PolicyEngine:
-    """Load and validate a JSON policy document.
+def _reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
 
-    Unknown fields are rejected so a misspelled security constraint cannot be
-    silently ignored. Policy files should be reviewed and version-controlled.
+
+def load_policy(path: str | Path) -> PolicyEngine:
+    """Load a policy, rejecting duplicate and unknown fields.
+
+    Rejecting duplicate keys avoids parser-dependent or last-key-wins ambiguity
+    in security-sensitive configuration.
     """
     try:
-        document: Any = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        document: Any = json.loads(
+            Path(path).read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+        )
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError(f"cannot read policy file: {exc}") from exc
 
     if not isinstance(document, dict):
