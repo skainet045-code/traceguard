@@ -46,3 +46,33 @@ def test_otel_import_is_optional():
         OpenTelemetryObserver()
     except ImportError as exc:
         assert "traceguard[otel]" in str(exc)
+
+
+def test_otel_span_contains_decision_metadata_but_not_request_data(monkeypatch):
+    from opentelemetry import trace
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from traceguard.telemetry import OpenTelemetryObserver
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(trace, "get_tracer", provider.get_tracer)
+
+    observer = OpenTelemetryObserver()
+    request = req()
+    decision = PolicyEngine([PolicyRule("allow", tool="crm")]).evaluate(request)
+    observer.record_decision(request, decision, "allowed")
+
+    spans = exporter.get_finished_spans()
+    assert len(spans) == 1
+    span = spans[0]
+    assert span.name == "traceguard.policy.decision"
+    assert span.attributes["traceguard.decision"] == "allow"
+    assert span.attributes["traceguard.outcome"] == "allowed"
+    assert span.attributes["traceguard.rules.matched_count"] == 1
+    assert "traceguard.actor" not in span.attributes
+    assert "traceguard.resource" not in span.attributes
+    assert "private" not in repr(span.attributes)
+    provider.shutdown()
