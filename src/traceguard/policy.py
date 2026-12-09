@@ -1,6 +1,6 @@
 """Deterministic policy evaluation with deny-overrides semantics."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
 from typing import Iterable
 
@@ -16,15 +16,19 @@ class PolicyRule:
     operation: str = "*"
     resource: str = "*"
     actor: str = "*"
-    rule_id: str = "unnamed"
+    rule_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.effect not in _EFFECTS:
             raise ValueError(f"effect must be one of {sorted(_EFFECTS)}")
-        for name in ("tool", "operation", "resource", "actor", "rule_id"):
+        for name in ("tool", "operation", "resource", "actor"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be a non-empty string")
+        if self.rule_id is not None and (
+            not isinstance(self.rule_id, str) or not self.rule_id.strip()
+        ):
+            raise ValueError("rule_id must be None or a non-empty string")
 
     def matches(self, request: ActionRequest) -> bool:
         return all((
@@ -39,12 +43,17 @@ class PolicyEngine:
     """Evaluate every rule; deny overrides approval, approval overrides allow."""
 
     def __init__(self, rules: Iterable[PolicyRule], version: str = "v1") -> None:
-        self.rules = tuple(rules)
-        if not version or not version.strip():
+        if not isinstance(version, str) or not version.strip():
             raise ValueError("version must be a non-empty string")
-        ids = [rule.rule_id for rule in self.rules]
-        if len(ids) != len(set(ids)):
-            raise ValueError("rule_id values must be unique")
+        normalized = []
+        used_ids = set()
+        for index, rule in enumerate(rules, start=1):
+            rule_id = rule.rule_id or f"rule-{index}"
+            if rule_id in used_ids:
+                raise ValueError("explicit rule_id values must be unique")
+            used_ids.add(rule_id)
+            normalized.append(replace(rule, rule_id=rule_id))
+        self.rules = tuple(normalized)
         self.version = version
 
     def evaluate(self, request: ActionRequest) -> Decision:
