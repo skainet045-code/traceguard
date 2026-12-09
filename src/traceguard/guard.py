@@ -1,5 +1,6 @@
 """Policy guard and safe execution boundary."""
 from typing import Callable, TypeVar
+
 from .audit import SQLiteAuditLog
 from .models import ActionRequest, Decision
 from .policy import PolicyEngine
@@ -39,7 +40,35 @@ class Guard:
 
     def execute(self, request: ActionRequest, operation: Callable[[], T], *,
                 approval_token: str | None = None) -> T:
-        """Execute only an explicit allow or a valid one-time approval grant."""
+        """Execute only an explicit allow or a valid one-time approval grant.
+
+        For integrations that need the exact immutable, policy-checked
+        arguments, prefer execute_bound() and consume the supplied request.
+        """
+        return self._execute(request, lambda _checked: operation(), approval_token)
+
+    def execute_bound(
+        self,
+        request: ActionRequest,
+        operation: Callable[[ActionRequest], T],
+        *,
+        approval_token: str | None = None,
+    ) -> T:
+        """Execute using the same immutable request snapshot evaluated by policy.
+
+        The callback must derive the actual tool operation exclusively from
+        the supplied request. Do not close over the caller's mutable arguments.
+        """
+        if not callable(operation):
+            raise TypeError("operation must be callable")
+        return self._execute(request, operation, approval_token)
+
+    def _execute(
+        self,
+        request: ActionRequest,
+        operation: Callable[[ActionRequest], T],
+        approval_token: str | None,
+    ) -> T:
         decision = self.policy.evaluate(request)
         if decision.effect == "deny":
             self.audit_log.append(request, decision)
@@ -60,7 +89,7 @@ class Guard:
                                 decision.matched_rules, decision.policy_version)
             self.audit_log.append(request, approved)
             self._record(request, approved, "approved")
-            return operation()
+            return operation(request)
         self.audit_log.append(request, decision)
         self._record(request, decision, "allowed")
-        return operation()
+        return operation(request)
