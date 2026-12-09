@@ -2,7 +2,7 @@ import pytest
 
 from traceguard import (
     ActionRequest, ApprovalRequired, Guard, PolicyDenied, PolicyEngine,
-    PolicyRule, SQLiteAuditLog,
+    PolicyRule, SQLiteAuditLog, load_policy,
 )
 
 
@@ -68,7 +68,6 @@ def test_request_requires_identity_fields():
         make_request(actor=" ")
 
 
-
 def test_unnamed_rules_receive_distinct_stable_ids():
     policy = PolicyEngine([
         PolicyRule("allow", tool="github"),
@@ -86,10 +85,8 @@ def test_duplicate_explicit_rule_ids_are_rejected():
         ])
 
 
-
 def test_load_policy_json(tmp_path):
     import json
-    from traceguard import load_policy
 
     policy_file = tmp_path / "policy.json"
     policy_file.write_text(json.dumps({
@@ -105,7 +102,6 @@ def test_load_policy_json(tmp_path):
 
 def test_load_policy_rejects_unknown_fields(tmp_path):
     import json
-    from traceguard import load_policy
 
     policy_file = tmp_path / "policy.json"
     policy_file.write_text(json.dumps({
@@ -114,6 +110,16 @@ def test_load_policy_rejects_unknown_fields(tmp_path):
     with pytest.raises(ValueError, match="unknown fields"):
         load_policy(policy_file)
 
+
+@pytest.mark.parametrize("source", [
+    '{"rules": [], "rules": [{"effect": "allow"}]}',
+    '{"rules": [{"effect": "deny", "effect": "allow"}]}',
+])
+def test_load_policy_rejects_duplicate_json_keys(tmp_path, source):
+    policy_file = tmp_path / "policy.json"
+    policy_file.write_text(source, encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        load_policy(policy_file)
 
 
 def test_policy_rule_rejects_non_string_effect():
