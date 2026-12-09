@@ -149,6 +149,16 @@ introspection. The HTTP SDK path is tested in CI. See
 [MCP integration](docs/mcp-integration.md) and
 [the SDK demo notes](docs/mcp-sdk-demo.md).
 
+## OpenTelemetry
+
+Optionally emit policy decision spans to the OpenTelemetry pipeline already
+used by your application. Install `.[otel]`, configure the SDK/exporter in
+the host, and pass `OpenTelemetryObserver()` to `Guard`. Request identity
+attributes are off by default; raw arguments and their digests are never
+exported. Telemetry failures are isolated from enforcement. See
+[OpenTelemetry integration](docs/opentelemetry.md).
+
+
 ## Security boundaries and limitations
 
 1. TraceGuard governs only calls routed through its execution boundary.
