@@ -65,6 +65,20 @@ def test_audit_chain_verifies_and_detects_edit(tmp_path):
     assert not audit.verify()
 
 
+def test_audit_append_refuses_to_continue_tampered_chain(tmp_path):
+    path = tmp_path / "audit.db"
+    audit = SQLiteAuditLog(path)
+    request = make_request()
+    audit.append(request, PolicyEngine([PolicyRule("allow")]).evaluate(request))
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE audit_events SET reason = 'tampered' WHERE seq = 1")
+
+    with pytest.raises(ValueError, match="refusing to append"):
+        audit.append(make_request(action_id="second-action"),
+                     PolicyEngine([PolicyRule("allow")]).evaluate(request))
+    assert not audit.verify()
+
+
 def test_audit_jsonl_export_contains_verified_metadata_only(tmp_path):
     db_path = tmp_path / "audit.db"
     audit = SQLiteAuditLog(db_path)
