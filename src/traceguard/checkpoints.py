@@ -94,3 +94,24 @@ def verify_checkpoint(checkpoint: Mapping[str, Any], public_key: bytes) -> bool:
     except Exception:
         # InvalidSignature and malformed base64 are both verification failures.
         return False
+
+
+def verify_checkpoint_against_log(
+    checkpoint: Mapping[str, Any],
+    public_key: bytes,
+    audit_log: SQLiteAuditLog,
+) -> bool:
+    """Verify signature and prove the current valid log contains the signed prefix."""
+    if not verify_checkpoint(checkpoint, public_key):
+        return False
+    rows = audit_log._read_rows()
+    if not audit_log._verify_rows(rows):
+        return False
+    count = checkpoint["event_count"]
+    if count > len(rows):
+        return False
+    if count == 0:
+        expected_head = _GENESIS
+    else:
+        expected_head = dict(zip(_EVENT_COLUMNS, rows[count - 1]))["event_hash"]
+    return expected_head == checkpoint["chain_head"]
