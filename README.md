@@ -151,6 +151,7 @@ The hash-linked log is **tamper-evident, not tamper-proof**. An attacker able
 to rewrite the complete database can recompute the chain. For stronger evidence, create Ed25519-signed checkpoints and store them in an
 independently controlled system. A checkpoint stored beside the database is
 not an independent anchor. See [signed audit checkpoints](docs/audit-checkpoints.md).
+To compare a signed checkpoint with the actual database history, include `--db traceguard.db` when running `traceguard verify-checkpoint`.
 
 A digest can still reveal equality/correlation and may be guessable for
 low-entropy inputs. Do not send secrets or unnecessary personal data in action
