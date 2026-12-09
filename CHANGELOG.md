@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add a strict JSON policy regression suite and `traceguard test` CLI command.
+- Run policy regression cases in GitHub Actions alongside unit and MCP SDK integration tests.
+
+## Unreleased
+
 - Add a runnable official MCP Python SDK v2 Streamable HTTP integration demo.
 - Derive the policy actor from the SDK-verified bearer-token principal, not model tool arguments.
 - Add SDK-level HTTP integration tests for allowed and default-denied tool calls.
