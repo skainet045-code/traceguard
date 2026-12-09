@@ -12,6 +12,10 @@ test runner.
 > replacement for OS isolation, IAM, application authorization, network
 > controls, or human review.
 
+## Commercial pilot
+
+TraceGuard is open source under Apache-2.0. The commercial offer is a fixed-scope integration service delivered in the customer's own environment, not a hosted subscription. The initial founding design-partner offer is **€1,500 for a two-week pilot** covering one Python agent and one tool integration. Scope, prerequisites and exclusions are documented in the [paid pilot offer](docs/paid-pilot-offer.md). No payment is collected through this repository.
+
 ## The problem it addresses
 
 Agent frameworks can show what an agent did, but an observability dashboard
@@ -158,6 +162,7 @@ See [SECURITY.md](SECURITY.md).
 - [Market and buyer research](docs/market-and-buyers.md)
 - [Customer discovery interview script](docs/customer-discovery-script.md)
 - [First design-partner pilot plan](docs/first-pilot-checklist.md)
+- [Paid design-partner pilot offer](docs/paid-pilot-offer.md)
 - [Architecture and threat model](docs/architecture-and-threat-model.md)
 - [MCP integration and trust boundary](docs/mcp-integration.md)
 - [Official MCP SDK demo and security notes](docs/mcp-sdk-demo.md)
