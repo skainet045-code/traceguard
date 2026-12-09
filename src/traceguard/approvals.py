@@ -5,6 +5,7 @@ The SQLite nonce store prevents replay within this store; it is not a distribute
 consensus system and the database is not tamper-proof.
 """
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -29,6 +30,15 @@ def _canonical(value: Any) -> bytes:
         ).encode("utf-8")
     except (TypeError, ValueError) as exc:
         raise ApprovalError("request arguments must be JSON-serializable") from exc
+
+
+def _reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
 
 
 def _request_digest(request: ActionRequest) -> str:
@@ -77,7 +87,7 @@ class ApprovalAuthority:
         """Create a grant after a trusted human/admin approval decision."""
         if decision.effect != "require_approval":
             raise ApprovalError("grants can only be issued for require_approval decisions")
-        if not isinstance(expires_in_seconds, int) or not 1 <= expires_in_seconds <= 3600:
+        if type(expires_in_seconds) is not int or not 1 <= expires_in_seconds <= 3600:
             raise ValueError("expires_in_seconds must be between 1 and 3600")
         now = int(time.time())
         payload = {
@@ -104,28 +114,52 @@ class ApprovalAuthority:
         if decision.effect != "require_approval":
             raise ApprovalError("current policy does not require approval")
         try:
+            if not isinstance(token, str) or token.count(".") != 1:
+                raise ValueError("invalid token shape")
             encoded_body, encoded_sig = token.split(".", 1)
-            body = base64.urlsafe_b64decode(encoded_body + "=" * (-len(encoded_body) % 4))
-            signature = base64.urlsafe_b64decode(encoded_sig + "=" * (-len(encoded_sig) % 4))
+            body = base64.b64decode(
+                encoded_body + "=" * (-len(encoded_body) % 4),
+                altchars=b"-_", validate=True,
+            )
+            signature = base64.b64decode(
+                encoded_sig + "=" * (-len(encoded_sig) % 4),
+                altchars=b"-_", validate=True,
+            )
             expected = hmac.new(self._key, body, hashlib.sha256).digest()
             if not hmac.compare_digest(signature, expected):
                 raise ApprovalError("invalid approval signature")
-            payload = json.loads(body)
+            payload = json.loads(body, object_pairs_hook=_reject_duplicate_keys)
         except ApprovalError:
             raise
-        except Exception as exc:
+        except (ValueError, TypeError, binascii.Error, json.JSONDecodeError) as exc:
             raise ApprovalError("malformed approval token") from exc
 
         required = {
             "v", "request_sha256", "matched_rules", "policy_version",
             "issued_at", "expires_at", "nonce",
         }
-        if not isinstance(payload, dict) or set(payload) != required or payload["v"] != 1:
+        if not isinstance(payload, dict) or set(payload) != required:
             raise ApprovalError("unsupported approval token")
+        if type(payload["v"]) is not int or payload["v"] != 1:
+            raise ApprovalError("unsupported approval token")
+        if (
+            not isinstance(payload["request_sha256"], str)
+            or not isinstance(payload["matched_rules"], list)
+            or any(not isinstance(rule, str) for rule in payload["matched_rules"])
+            or not isinstance(payload["policy_version"], str)
+            or not isinstance(payload["nonce"], str)
+            or not payload["nonce"]
+            or type(payload["issued_at"]) is not int
+            or type(payload["expires_at"]) is not int
+        ):
+            raise ApprovalError("invalid approval token fields")
+
         now = int(time.time())
-        if not isinstance(payload["expires_at"], int) or now >= payload["expires_at"]:
+        issued_at = payload["issued_at"]
+        expires_at = payload["expires_at"]
+        if now >= expires_at:
             raise ApprovalError("approval grant has expired")
-        if payload["issued_at"] > now or payload["expires_at"] <= payload["issued_at"]:
+        if issued_at > now or expires_at <= issued_at or expires_at - issued_at > 3600:
             raise ApprovalError("invalid approval grant lifetime")
         if payload["request_sha256"] != _request_digest(request):
             raise ApprovalError("approval grant does not match this action")
@@ -133,16 +167,13 @@ class ApprovalAuthority:
             raise ApprovalError("approval grant does not match current policy rules")
         if payload["policy_version"] != decision.policy_version:
             raise ApprovalError("approval grant does not match current policy version")
-        nonce = payload["nonce"]
-        if not isinstance(nonce, str) or not nonce:
-            raise ApprovalError("invalid approval nonce")
 
         try:
             with self._connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 db.execute(
                     "INSERT INTO consumed_approvals(nonce, expires_at, consumed_at) VALUES (?, ?, ?)",
-                    (nonce, payload["expires_at"], now),
+                    (payload["nonce"], expires_at, now),
                 )
         except sqlite3.IntegrityError as exc:
             raise ApprovalError("approval grant has already been consumed") from exc
