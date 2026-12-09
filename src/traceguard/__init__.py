@@ -1,5 +1,6 @@
 """TraceGuard: policy enforcement for AI-agent tool calls."""
 
+from .approvals import ApprovalAuthority, ApprovalError
 from .audit import SQLiteAuditLog
 from .config import load_policy
 from .guard import Guard, PolicyDenied, ApprovalRequired
@@ -9,4 +10,5 @@ from .policy import PolicyEngine, PolicyRule
 __all__ = [
     "ActionRequest", "Decision", "load_policy", "PolicyEngine", "PolicyRule",
     "Guard", "PolicyDenied", "ApprovalRequired", "SQLiteAuditLog",
+    "ApprovalAuthority", "ApprovalError",
 ]
