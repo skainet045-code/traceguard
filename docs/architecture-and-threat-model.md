@@ -2,113 +2,170 @@
 
 ## Product boundary
 
-TraceGuard is a policy enforcement point (PEP) for tool calls. A policy decision point (PDP) evaluates a normalized action request and returns one of:
+TraceGuard is a portable policy enforcement point (PEP) for AI-agent tool
+calls. It evaluates a normalized action request and returns one of:
 
 - `allow`: execution may proceed;
 - `deny`: execution must not proceed;
-- `require_approval`: execution must not proceed until a separate approval workflow authorizes this exact action.
+- `require_approval`: execution must not proceed until a trusted approval
+  component authorizes this exact action.
 
-The current MVP implements the first two enforcement outcomes and represents approval-required as a non-executing decision. It does not yet implement approval issuance or verification.
+The Python package includes a deterministic policy engine, guarded callable
+execution, a local SQLite audit log, a JSON policy regression test runner,
+signed one-time approval grants, an SDK-neutral MCP adapter, and an optional
+official MCP Python SDK v2 HTTP demo.
 
-## Target architecture
+## Request path
 
 ```text
-Agent / MCP client
+Agent / application
        |
        v
-TraceGuard adapter (normalizes identity, tool, operation, resource)
+Trusted host context + validated tool arguments
        |
        v
-Policy engine (default deny; deny overrides; policy version)
+TraceGuard adapter / Guard.execute
+       |
+       v
+Policy engine (default deny; deny overrides approval)
        |
        +---- deny --------------------> return denial
        |
-       +---- require approval --------> approval queue (future)
+       +---- require approval --------> validate signed one-time grant
+       |                                      |
+       |                                      v
+       |                                consume nonce
        |
-       +---- allow -------------------> tool executor / MCP server
-                                           |
-                                           v
-                                      tool result
-       |
-       v
-Audit event (decision, action id, policy version, argument digest)
+       +---- allow -------------------> audit decision
+                                              |
+                                              v
+                                      invoke tool callable
+                                              |
+                                              v
+                                         tool result
 ```
 
-The current Python package provides the policy engine, guarded callable wrapper and local SQLite audit log. The next adapter should wrap the MCP server/client boundary without changing upstream tool implementations.
+The policy engine evaluates every matching rule. Deny overrides approval,
+approval overrides allow, and no match defaults to deny. Guarded execution
+audits the decision before invoking the operation. For approval-required
+actions, the grant is validated and its nonce consumed atomically before
+execution.
 
 ## Trust boundaries
 
-1. Agent input is untrusted. Never use model-generated identity or role claims as authoritative.
+1. Agent/model input is untrusted. Never use model-generated identity or role
+   claims as authoritative.
 2. Tool arguments are untrusted and may contain secrets or personal data.
-3. The policy configuration and deployment identity are trusted only if protected by the host application's deployment controls.
-4. The underlying tool credential is privileged. It should not be exposed to the agent if a gateway can hold it.
-5. The audit database is locally controlled and can be modified by a sufficiently privileged host attacker.
+3. The host application's authentication context is trusted only to the
+   extent that the host correctly authenticates and protects it.
+4. Policy configuration and deployment identity require host-level access
+   controls and change review.
+5. The underlying tool credential is privileged. Prefer keeping it outside
+   the agent and behind the guarded callable.
+6. The audit and approval nonce databases are locally controlled and can be
+   modified by a sufficiently privileged host attacker.
+7. The approval signing key and issuer are highly trusted. Anyone with the
+   key and access to `issue()` can mint grants.
 
 ## Threats and mitigations
 
-| Threat | MVP mitigation | Remaining gap |
+| Threat | Current mitigation | Remaining gap |
 |---|---|---|
-| Agent attempts unapproved destructive action | Default-deny, deny-overrides, guarded execution | Caller can bypass if it can invoke tool directly |
-| Broad allow rule accidentally overrides a deny | Deny-overrides semantics | Policy review and tests still required |
-| Approval-required action executes accidentally | Guard refuses to execute it | No secure approval workflow yet |
+| Agent attempts unapproved destructive action | Default-deny, deny-overrides, guarded execution | Direct call paths can bypass the guard |
+| Broad allow accidentally overlaps a deny | Deny-overrides semantics | Policy review and realistic tests still required |
+| Approval-required action executes without grant | Guard refuses execution | Human approval UX and approver authentication belong to host app |
+| Approval grant is altered or reused | HMAC signature, action/policy binding, expiry, atomic SQLite nonce | Key compromise or nonce DB rollback/tampering is out of scope |
 | Raw tool arguments leak through logs | Store digest, not raw arguments | Digest may reveal equality or low-entropy values |
-| Audit row edited | Hash-chain verification | Whole DB can be rewritten and re-hashed |
-| Concurrent audit writes | SQLite transaction with BEGIN IMMEDIATE | Multi-host audit store not supported |
-| Spoofed actor identity | Not solved in core | Adapter must bind identity from authenticated host context |
+| Policy JSON contains duplicate keys | Loader rejects duplicate and unknown keys | Policy file integrity and deployment controls remain external |
+| Audit row is edited | Hash-chain verification | Whole DB can be rewritten and re-hashed |
+| Concurrent local writes | SQLite transaction with BEGIN IMMEDIATE | Multi-host/distributed audit store not supported |
+| Spoofed actor identity | MCP example reads SDK-verified token context | Host must implement real token verification and scope/audience checks |
 | Tool credential theft | Not solved in core | Use scoped credentials and keep secrets outside agent context |
-| Policy/config tampering | Version policy and keep it in deployment control | Signed policy bundles not implemented |
+| Policy/config tampering | Strict parser and versioned policy decisions | Signed policy bundles and protected deployment are not implemented |
 
-## Non-goals for MVP
+## Approval grant design
 
-- sandboxing arbitrary code;
+A grant contains a version, request digest, matched rule IDs, policy version,
+issue and expiry times, and a random nonce. The body is authenticated with
+HMAC-SHA256. The request digest covers actor, tool, operation, resource,
+arguments and action ID.
+
+The authority rejects malformed/duplicate-key token payloads, expired or
+invalid lifetimes, mismatched actions, changed matched rules, and changed
+policy versions. Nonces are inserted under a SQLite `BEGIN IMMEDIATE`
+transaction with a unique constraint, preventing concurrent replay among
+processes sharing the same database.
+
+The signing key must be at least 32 bytes and remain in a trusted component.
+The library does not generate or store it. The library cannot prove that a
+human approved: the host application must authenticate the approver, present
+the exact action and only call `issue()` after the approval decision.
+
+Replay protection is local to the shared nonce database. This is not
+distributed consensus. A database rollback or privileged tampering may
+undermine replay protection. Key rotation invalidates outstanding grants
+because the current API has one active key and no key ring.
+
+## Audit design
+
+The SQLite audit log stores the decision, request metadata, policy version,
+timestamps, argument digest and previous/event hashes. Raw argument values
+are not persisted by default.
+
+The chain is tamper-evident, not tamper-proof. A privileged attacker who can
+rewrite the entire database can recompute the chain. Stronger evidence
+requires signed checkpoints exported to an independently controlled system;
+that capability is not currently implemented.
+
+## Non-goals
+
+- sandboxing arbitrary code or tools;
 - prompt-injection detection;
 - model evaluation or tracing UI;
-- identity provider / SSO;
-- credential vault;
-- compliance certification;
-- distributed immutable audit service.
+- identity provider / SSO or credential vault;
+- hosted policy control plane;
+- distributed immutable audit service;
+- compliance or security certification.
 
 ## Required invariants
 
-1. Only an explicit allow can reach the executor.
+1. Only an explicit allow or a valid action-bound approval grant can reach
+   the guarded callable.
 2. Deny wins over approval and allow.
-3. Approval-required never executes.
+3. Approval-required never executes without a valid, unconsumed grant.
 4. Missing policy match denies.
-5. The decision and policy version are auditable.
+5. The decision and policy version are auditable before the operation runs.
 6. Raw arguments and secrets are not persisted by default.
-7. Adapter tests prove that the underlying tool was not called on deny/approval.
+7. MCP adapter tests prove denied calls never reach the fake upstream.
+8. Identity comes from trusted host context, never model tool arguments.
 
-## Approval workflow (future design)
+## MCP adapter contract
 
-Approval must be bound to the exact action, not merely to a user/session:
-- cryptographically random, single-use approval identifier;
-- short expiry;
-- bind to action ID, canonical request digest, actor, target tool and policy version;
-- approver identity comes from authenticated UI/API context;
-- record request, approval/rejection, expiry and consumption as separate audit events;
-- consume atomically before execution to prevent replay;
-- changed arguments require a new approval.
+The SDK-neutral adapter wraps a tool handler and:
+- obtains actor identity from authenticated host/session metadata;
+- maps tool name, operation, resource and validated arguments into ActionRequest;
+- evaluates policy and records the decision before forwarding;
+- forwards only on explicit allow;
+- fails closed on identity resolver errors and invalid arguments;
+- supports sync and awaitable upstream callables.
 
-Do not implement approvals with a boolean supplied by the agent.
-
-## MCP adapter design
-
-The first MCP integration should be a wrapper/proxy that:
-- obtains actor identity from authenticated transport/session metadata, never tool arguments;
-- maps MCP tool name and validated arguments into ActionRequest;
-- evaluates policy before forwarding;
-- forwards only on allow;
-- returns a structured denial for deny;
-- returns a structured approval-required response for require_approval;
-- logs decision and outcome while redacting sensitive data;
-- has integration tests with a fake MCP server proving denied calls never arrive upstream.
-
-Start with stdio/local process transport if it can be done without weakening the boundary. Add remote HTTP transport only after authentication and credential handling are specified.
+The official SDK example demonstrates bearer-token context on Streamable HTTP.
+Its static verifier is a local fixture, not a production authentication
+implementation. SDK authentication for HTTP does not authenticate stdio;
+for stdio, process launch identity and operating-system controls are the
+security boundary.
 
 ## Operational guidance
 
-- Pin TraceGuard versions and policy versions.
-- Treat policy changes as code review events.
+- Pin TraceGuard and policy versions.
+- Treat policy changes as code review events and maintain regression cases.
 - Use least-privilege tool credentials even behind TraceGuard.
-- Restrict write access to the policy and audit database.
-- Export periodic audit checkpoints to a separate trust domain before claiming stronger tamper evidence.
+- Restrict write access to policy, signing key, audit DB and nonce DB.
+- Ensure all sensitive tool call paths pass through the guard.
+- Export periodic audit checkpoints to a separate trust domain before
+  claiming stronger tamper evidence.
+- Test failure modes and rollback/recovery behavior in the host integration.
+
+This project is an early developer preview, not a production security
+certification. Review the integration and threat model before using it to
+protect real systems.
