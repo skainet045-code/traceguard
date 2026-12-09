@@ -24,14 +24,9 @@ pytest
 ```
 
 ```python
-from traceguard import ActionRequest, Guard, PolicyEngine, PolicyRule, SQLiteAuditLog, load_policy
+from traceguard import ActionRequest, Guard, SQLiteAuditLog, load_policy
 
-policy = load_policy("examples/policy.json")\n\n# Or construct policies in Python:\npolicy = PolicyEngine([
-    PolicyRule(effect="deny", tool="shell", operation="*", resource="*"),
-    PolicyRule(effect="allow", tool="github", operation="read", resource="*"),
-    PolicyRule(effect="require_approval", tool="github", operation="delete", resource="*"),
-])
-
+policy = load_policy("examples/policy.json")
 guard = Guard(policy, SQLiteAuditLog("traceguard.db"))
 request = ActionRequest(
     actor="support-agent",
