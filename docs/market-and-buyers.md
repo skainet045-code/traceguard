@@ -4,7 +4,7 @@ Research snapshot: 9 December 2026. This is desk research, not customer validati
 
 ## Executive decision
 
-Do **not** position TraceGuard as another LLM observability dashboard. The most defensible initial wedge is a small, self-hosted, developer-first authorization library and MCP tool-call enforcement component for teams that need deterministic allow/deny/approval decisions at the tool boundary.
+Do **not** position TraceGuard as another LLM observability dashboard. The initial wedge should be a portable policy engine plus a CI policy test harness that teams can embed in existing Python agents and gateways. An MCP adapter is useful as a reference integration, but a generic MCP gateway is not a defensible differentiator.
 
 The market is real but crowded. A generic MCP gateway is not differentiated: open-source projects already include agentgateway, Docker MCP Gateway, IBM ContextForge, Microsoft MCP Gateway, Lasso MCP Gateway and GateRook. Commercial products include Permit MCP Gateway and WorkOS Airlock. TraceGuard must win on ease of embedding, understandable policy semantics, testability, portable audit evidence, and a narrow workflow that existing gateways do not solve well.
 
@@ -41,7 +41,7 @@ A 5–50 person software company or AI implementation agency that:
 | Product / category | Strength | Implication for TraceGuard |
 |---|---|---|
 | Langfuse, LangSmith, Arize Phoenix | Tracing, debugging, evaluation and observability | Integrate/export telemetry; do not rebuild dashboards |
-| agentgateway, Docker MCP Gateway, IBM ContextForge, Microsoft MCP Gateway, GateRook | Open-source gateway/routing and MCP control surface | Generic gateway functionality is already commoditized |
+| agentgateway, Docker MCP Gateway, IBM ContextForge, Microsoft MCP Gateway, GateRook | Open-source gateway/routing and MCP control surface | agentgateway already documents MCP-specific authorization with CEL, authentication, and deny-overrides; generic gateway functionality is already commoditized |
 | Permit MCP Gateway | Policy-backed authorization in front of MCP servers | Direct competition on policy enforcement |
 | WorkOS Airlock | Intent/policy evaluation with human escalation | Strong competition on approval and authorization UX |
 | Aembit / identity-first agent gateways | Workload identity and credential brokering | Avoid competing on identity infrastructure initially |
@@ -57,7 +57,7 @@ The Agent Security Index's 2026 directory lists 109 tools across guardrails, MCP
 
 ## Positioning
 
-**TraceGuard: the small, self-hosted policy boundary for AI-agent tool calls.**
+**TraceGuard: portable, testable policy decisions for AI-agent tool calls.**
 
 Promise to test with buyers:
 - every covered tool call gets a deterministic decision;
@@ -105,6 +105,8 @@ If buyers already use a gateway that solves the pain, pivot to a plugin/policy p
 - Okta, *Survey: AI agent security is now a priority for enterprise buyers* (23 Feb 2026): https://www.okta.com/en-au/newsroom/articles/enterprise-buyer-survey-ai-agent-security/
 - Cloud Security Alliance, *More Than Half of Organizations Experience AI Agent Scope Violations* (16 Apr 2026): https://cloudsecurityalliance.org/press-releases/2026/04/16/more-than-half-of-organizations-experience-ai-agent-scope-violations-cloud-security-alliance-study-finds
 - G2, *2026 AI Agents Insight Report*: https://sell.g2.com/g2-2026-ai-agents-insight-report
+- agentgateway, *Authorization* and *MCP authorization* docs: https://agentgateway.dev/docs/kubernetes/latest/documentation/security/authorization/ and https://agentgateway.dev/docs/standalone/latest/documentation/configuration/security/mcp-authz/
+- IBM ContextForge repository: https://github.com/IBM/mcp-context-forge
 - Agent Security Index, *MCP gateway vs MCP scanner* (26 Nov 2026): https://agentsecurityindex.com/guides/mcp-gateway-vs-mcp-scanner/
 - SecureAuth, *What Are the Best MCP Gateways in 2026?* (24 Oct 2026): https://secureauth.com/learn/agentic-ai-security/best-mcp-gateways-2026
 - AgentSec Directory, *MCP authentication and authorization tools compared*: https://agentsec-directory.vercel.app/guides/mcp-authentication-and-authorization/
