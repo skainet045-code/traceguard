@@ -1,0 +1,102 @@
+# TraceGuard
+
+**A policy enforcement layer for AI-agent tool calls.**
+
+TraceGuard evaluates a proposed tool action before it reaches the tool. It supports explicit allow, deny, and human-approval-required decisions, with a local SQLite audit trail.
+
+> Early developer preview. Not a certified security product and not a replacement for OS isolation, IAM, application authorization, network controls, or human review.
+
+## Why TraceGuard
+
+Agent frameworks can record what an agent did, but an audit dashboard alone does not prevent an unsafe action. TraceGuard is designed to sit at the execution boundary:
+
+`agent -> TraceGuard -> policy decision -> tool`
+
+The integration must route every sensitive tool call through TraceGuard. A caller that can invoke the underlying tool directly can bypass the guard.
+
+## Quick start
+
+Requires Python 3.11+.
+
+```bash
+python -m pip install -e ".[dev]"
+pytest
+```
+
+```python
+from traceguard import ActionRequest, Guard, PolicyEngine, PolicyRule, SQLiteAuditLog
+
+policy = PolicyEngine([
+    PolicyRule(effect="deny", tool="shell", operation="*", resource="*"),
+    PolicyRule(effect="allow", tool="github", operation="read", resource="*"),
+    PolicyRule(effect="require_approval", tool="github", operation="delete", resource="*"),
+])
+
+guard = Guard(policy, SQLiteAuditLog("traceguard.db"))
+request = ActionRequest(
+    actor="support-agent",
+    tool="github",
+    operation="read",
+    resource="repo:acme/docs",
+    arguments={"branch": "main"},
+)
+
+decision = guard.check(request)
+print(decision.effect, decision.reason)
+```
+
+For safe execution, use `Guard.execute` rather than calling a tool after a separate check:
+
+```python
+result = guard.execute(request, lambda: github_client.read_repo("acme/docs"))
+```
+
+`execute` invokes the callable only for an `allow` decision. It never executes actions requiring approval. Approval workflow/token management is not implemented in this preview.
+
+## Policy semantics
+
+- Rules use case-sensitive shell-style wildcards (`fnmatch`) for actor, tool, operation, and resource.
+- All matching rules are considered. **Deny wins**, then **require_approval**, then **allow**.
+- No matching rule means **deny** (default-deny).
+- Policy order does not weaken a deny rule.
+- Keep policies in version control and review changes like application code.
+
+## Audit log
+
+The SQLite log records decisions, action identifiers, timestamps, policy version, and a SHA-256 digest of canonicalized arguments. It does not store raw argument values.
+
+The hash-linked log is **tamper-evident, not tamper-proof**. An attacker able to rewrite the complete database can recompute the chain. For stronger guarantees, export signed checkpoints to an independently controlled system.
+
+A digest can still reveal equality/correlation and may be guessable for low-entropy inputs. Do not send secrets or unnecessary personal data in action arguments.
+
+## Security boundaries and limitations
+
+1. TraceGuard is effective only when placed at the real tool execution boundary.
+2. This package does not sandbox tools, constrain operating-system permissions, or prevent network access.
+3. Human approval is represented as a decision only; no approval UI, identity proof, or one-time approval token exists yet.
+4. The local SQLite chain is not an immutable/WORM store and has no external checkpointing.
+5. The policy engine is intentionally small. Validate policies and test integrations before using them on sensitive systems.
+6. Never treat a successful policy decision as proof that the requested operation itself is safe.
+
+Report vulnerabilities privately to the repository owner; do not publish exploit details in an issue.
+
+## Roadmap
+
+- [x] Deterministic policy evaluation with default-deny
+- [x] Guarded execution wrapper
+- [x] Local hash-linked audit log
+- [x] Unit tests and CI
+- [ ] Signed, expiring, action-bound approval workflow
+- [ ] MCP tool gateway adapter
+- [ ] OpenTelemetry events/export
+- [ ] Policy bundles, versioning, and integration examples
+- [ ] External audit checkpointing
+
+## Development
+
+```bash
+python -m pip install -e ".[dev]"
+pytest
+```
+
+Apache-2.0. See [LICENSE](LICENSE).
