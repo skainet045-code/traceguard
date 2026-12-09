@@ -9,8 +9,10 @@
     {
       "rule_id": "github-read",
       "effect": "allow",
+      "actor": "support-agent",
       "tool": "github",
-      "operation": "read"
+      "operation": "read",
+      "resource": "repo:acme/docs"
     },
     {
       "rule_id": "github-delete-approval",
