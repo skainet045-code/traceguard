@@ -182,3 +182,22 @@ def test_bound_execution_uses_exact_immutable_request_snapshot(tmp_path):
     )
     assert result == "executed"
     assert observed == ["reports/quarterly"]
+
+
+@pytest.mark.parametrize("arguments", [
+    {"value": float("nan")},
+    {"value": float("inf")},
+    {1: "non-string-key"},
+    {"value": object()},
+    {"nested": [{"bad": {1, 2}}]},
+])
+def test_action_arguments_reject_non_json_values(arguments):
+    with pytest.raises(TypeError):
+        make_request(arguments=arguments)
+
+
+def test_action_arguments_accept_finite_json_numbers():
+    request = make_request(arguments={"integer": 3, "float": 1.25, "none": None})
+    assert request.arguments["integer"] == 3
+    assert request.arguments["float"] == 1.25
+    assert request.arguments["none"] is None
