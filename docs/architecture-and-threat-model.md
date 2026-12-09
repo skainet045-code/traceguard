@@ -135,9 +135,11 @@ timestamps, argument digest and previous/event hashes. Raw argument values
 are not persisted by default.
 
 The chain is tamper-evident, not tamper-proof. A privileged attacker who can
-rewrite the entire database can recompute the chain. Stronger evidence
-requires signed checkpoints exported to an independently controlled system;
-that capability is not currently implemented.
+rewrite the entire database can recompute the chain. Ed25519-signed checkpoints
+are available: creation verifies the chain, and verification uses only a
+public key. Checkpoints must be copied to independently controlled storage;
+a local file beside the database is not an independent anchor. A compromised
+signing key permits forged checkpoints. See [signed audit checkpoints](audit-checkpoints.md).
 
 ## Non-goals
 
