@@ -89,7 +89,8 @@ The repository includes a runnable integration using the official MCP Python SDK
 - [Customer discovery interview script](docs/customer-discovery-script.md)
 - [Architecture and threat model](docs/architecture-and-threat-model.md)
 - [MCP integration and trust boundary](docs/mcp-integration.md)
-- [Official MCP SDK demo](examples/mcp_sdk_server.py)
+- [Official MCP SDK demo and security notes](docs/mcp-sdk-demo.md)
+- [Runnable MCP SDK server](examples/mcp_sdk_server.py)
 
 ## Roadmap
 
@@ -101,6 +102,7 @@ The repository includes a runnable integration using the official MCP Python SDK
 - [ ] Signed, expiring, action-bound approval workflow
 - [x] SDK-neutral MCP tool-call boundary adapter (authenticated-context identity; fail-closed forwarding)
 - [ ] OpenTelemetry events/export
+- [x] Official MCP Python SDK v2 integration demo with authenticated HTTP context and CI tests
 - [ ] Policy bundles, versioning, and integration examples
 - [ ] External audit checkpointing
 
