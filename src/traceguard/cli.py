@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .audit import SQLiteAuditLog
-from .checkpoints import create_checkpoint, generate_key_pair, verify_checkpoint
+from .checkpoints import (\n    create_checkpoint, generate_key_pair, verify_checkpoint,\n    verify_checkpoint_against_log,\n)
 from .config import load_policy
 from .policy_lint import lint_policy
 from .policy_tests import run_policy_tests
@@ -44,7 +44,7 @@ def main() -> None:
     checkpoint.add_argument("--output", required=True)
     check = sub.add_parser("verify-checkpoint", help="verify a signed audit checkpoint")
     check.add_argument("--checkpoint", required=True)
-    check.add_argument("--public-key", required=True)
+    check.add_argument("--public-key", required=True)\n    check.add_argument("--db", help="also verify this database contains the signed checkpoint prefix")
     test = sub.add_parser("test", help="run JSON policy regression cases")
     test.add_argument("--policy", required=True)
     test.add_argument("--cases", required=True)
@@ -99,11 +99,11 @@ def main() -> None:
                 Path(args.checkpoint).read_text(encoding="utf-8"),
                 object_pairs_hook=_no_duplicate_keys,
             )
-            valid = verify_checkpoint(document, Path(args.public_key).read_bytes())
+            public_key = Path(args.public_key).read_bytes()\n            valid = (\n                verify_checkpoint_against_log(document, public_key, SQLiteAuditLog(args.db))\n                if args.db else verify_checkpoint(document, public_key)\n            )
         except (OSError, ValueError, TypeError, RuntimeError) as exc:
             print(f"Checkpoint verification error: {exc}", file=sys.stderr)
             sys.exit(2)
-        print("Checkpoint signature valid." if valid else "CHECKPOINT INVALID.")
+        print(("Checkpoint signature and audit prefix valid." if args.db else "Checkpoint signature valid.") if valid else "CHECKPOINT INVALID.")
         if not valid:
             sys.exit(1)
     elif args.command == "test":
