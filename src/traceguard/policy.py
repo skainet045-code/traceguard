@@ -19,7 +19,7 @@ class PolicyRule:
     rule_id: str | None = None
 
     def __post_init__(self) -> None:
-        if self.effect not in _EFFECTS:
+        if not isinstance(self.effect, str) or self.effect not in _EFFECTS:
             raise ValueError(f"effect must be one of {sorted(_EFFECTS)}")
         for name in ("tool", "operation", "resource", "actor"):
             value = getattr(self, name)
