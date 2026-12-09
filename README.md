@@ -48,6 +48,16 @@ result = guard.execute(request, lambda: github_client.read_repo("acme/docs"))
 
 `execute` invokes the callable only for an `allow` decision. It never executes actions requiring approval. Approval workflow/token management is not implemented in this preview.
 
+## Policy regression tests
+
+Run the policy test suite before changing or merging a policy:
+
+```bash
+traceguard test --policy examples/policy.json --cases examples/policy-tests.json
+```
+
+The command checks expected effects and optional matched rule IDs, exits non-zero on mismatches, and runs in GitHub Actions CI. See [policy testing](docs/policy-testing.md).
+
 ## Policy semantics
 
 - Rules use case-sensitive shell-style wildcards (`fnmatch`) for actor, tool, operation, and resource.
@@ -90,6 +100,7 @@ The repository includes a runnable integration using the official MCP Python SDK
 - [Architecture and threat model](docs/architecture-and-threat-model.md)
 - [MCP integration and trust boundary](docs/mcp-integration.md)
 - [Official MCP SDK demo and security notes](docs/mcp-sdk-demo.md)
+- [Policy regression testing](docs/policy-testing.md)
 - [Runnable MCP SDK server](examples/mcp_sdk_server.py)
 
 ## Roadmap
@@ -98,11 +109,12 @@ The repository includes a runnable integration using the official MCP Python SDK
 - [x] Strict JSON policy loader (rejects unknown fields)
 - [x] Guarded execution wrapper
 - [x] Local hash-linked audit log
-- [x] Unit tests and CI
+- [x] Unit tests, SDK integration tests, and CI policy regression suite
 - [ ] Signed, expiring, action-bound approval workflow
 - [x] SDK-neutral MCP tool-call boundary adapter (authenticated-context identity; fail-closed forwarding)
 - [ ] OpenTelemetry events/export
 - [x] Official MCP Python SDK v2 integration demo with authenticated HTTP context and CI tests
+- [x] JSON policy regression test harness and CI command
 - [ ] Policy bundles, versioning, and integration examples
 - [ ] External audit checkpointing
 
