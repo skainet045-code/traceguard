@@ -27,7 +27,7 @@ Create and verify checkpoints:
 
 ```bash
 traceguard checkpoint --db traceguard.db --private-key /secure/traceguard-checkpoint.key --output checkpoint.json
-traceguard verify-checkpoint --checkpoint checkpoint.json --public-key traceguard-checkpoint.pub
+traceguard verify-checkpoint --checkpoint checkpoint.json --public-key traceguard-checkpoint.pub --db traceguard.db
 ```
 
 Schedule checkpoint creation after audit batches or at a cadence appropriate
