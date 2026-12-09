@@ -22,11 +22,7 @@ ResourceResolver = Callable[[Mapping[str, Any]], str]
 
 
 class MCPToolAdapter:
-    """Enforce TraceGuard policy before invoking an MCP tool implementation.
-
-    This is a transport/SDK-neutral execution boundary, not a standalone MCP
-    server or proxy. The host integration supplies authenticated context.
-    """
+    """Enforce TraceGuard policy before invoking an MCP tool implementation."""
 
     def __init__(
         self,
@@ -51,6 +47,22 @@ class MCPToolAdapter:
         self.operation = operation
         self.resource_resolver = resource_resolver
 
+    def _request(self, context: object, arguments: Mapping[str, Any]) -> ActionRequest:
+        if not isinstance(arguments, Mapping):
+            raise TypeError("arguments must be a mapping")
+        actor = self.actor_resolver(context)
+        # Snapshot before resource resolution so policy and execution use the
+        # same detached argument values, even if the caller mutates its input.
+        snapshot = ActionRequest(
+            actor=actor, tool=self.tool, operation=self.operation,
+            resource="pending-resource", arguments=arguments,
+        )
+        resource = self.resource_resolver(snapshot.arguments)
+        return ActionRequest(
+            actor=actor, tool=self.tool, operation=self.operation,
+            resource=resource, arguments=snapshot.arguments,
+        )
+
     async def invoke(
         self,
         *,
@@ -58,25 +70,32 @@ class MCPToolAdapter:
         arguments: Mapping[str, Any],
         upstream: Callable[[], T | Awaitable[T]],
     ) -> T:
-        """Authorize and audit before calling upstream; fail closed on errors."""
-        if not isinstance(arguments, Mapping):
-            raise TypeError("arguments must be a mapping")
+        """Compatibility API; callback does not receive the checked arguments.
+
+        Prefer invoke_bound() for security-sensitive integrations.
+        """
         if not callable(upstream):
             raise TypeError("upstream must be callable")
-
-        # Both identity and resource are resolved before any upstream call.
-        # Resolver failures intentionally propagate and therefore fail closed.
-        actor = self.actor_resolver(context)
-        resource = self.resource_resolver(arguments)
-        request = ActionRequest(
-            actor=actor,
-            tool=self.tool,
-            operation=self.operation,
-            resource=resource,
-            arguments=arguments,
-        )
-
+        request = self._request(context, arguments)
         result = self.guard.execute(request, upstream)
+        if inspect.isawaitable(result):
+            return await result
+        return result
+
+    async def invoke_bound(
+        self,
+        *,
+        context: object,
+        arguments: Mapping[str, Any],
+        upstream: Callable[[Mapping[str, Any]], T | Awaitable[T]],
+    ) -> T:
+        """Forward only the immutable arguments that were evaluated by policy."""
+        if not callable(upstream):
+            raise TypeError("upstream must be callable")
+        request = self._request(context, arguments)
+        result = self.guard.execute_bound(
+            request, lambda checked: upstream(checked.arguments)
+        )
         if inspect.isawaitable(result):
             return await result
         return result
