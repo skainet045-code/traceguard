@@ -87,7 +87,7 @@ def main() -> None:
             )
             _write_new(
                 args.output,
-                (json.dumps(signed, sort_keys=True, indent=2) + "\\n").encode("utf-8"),
+                (json.dumps(signed, sort_keys=True, indent=2) + "\n").encode("utf-8"),
             )
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"Checkpoint error: {exc}", file=sys.stderr)
