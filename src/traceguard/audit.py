@@ -1,0 +1,105 @@
+"""Local SQLite hash-linked audit log. Tamper-evident, not tamper-proof."""
+
+import hashlib
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+from uuid import uuid4
+
+_GENESIS = "0" * 64
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+
+
+class SQLiteAuditLog:
+    def __init__(self, path: str | Path = "traceguard.db") -> None:
+        self.path = str(path)
+        with self._connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS audit_events (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id TEXT NOT NULL UNIQUE,
+                    timestamp TEXT NOT NULL,
+                    action_id TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    tool TEXT NOT NULL,
+                    operation TEXT NOT NULL,
+                    resource TEXT NOT NULL,
+                    effect TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    policy_version TEXT NOT NULL,
+                    arguments_sha256 TEXT NOT NULL,
+                    previous_hash TEXT NOT NULL,
+                    event_hash TEXT NOT NULL
+                )
+            """)
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=30)
+        db.execute("PRAGMA busy_timeout = 30000")
+        return db
+
+    @staticmethod
+    def _arguments_digest(arguments: Mapping[str, Any]) -> str:
+        return hashlib.sha256(_canonical(arguments).encode("utf-8")).hexdigest()
+
+    def append(self, request: Any, decision: Any) -> str:
+        timestamp = datetime.now(timezone.utc).isoformat()
+        event_id = str(uuid4())
+        digest = self._arguments_digest(request.arguments)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT event_hash FROM audit_events ORDER BY seq DESC LIMIT 1"
+            ).fetchone()
+            previous_hash = row[0] if row else _GENESIS
+            payload = {
+                "event_id": event_id, "timestamp": timestamp,
+                "action_id": request.action_id, "actor": request.actor,
+                "tool": request.tool, "operation": request.operation,
+                "resource": request.resource, "effect": decision.effect,
+                "reason": decision.reason, "policy_version": decision.policy_version,
+                "arguments_sha256": digest, "previous_hash": previous_hash,
+            }
+            event_hash = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
+            db.execute("""
+                INSERT INTO audit_events (
+                    event_id, timestamp, action_id, actor, tool, operation, resource,
+                    effect, reason, policy_version, arguments_sha256, previous_hash, event_hash
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event_id, timestamp, request.action_id, request.actor, request.tool,
+                request.operation, request.resource, decision.effect, decision.reason,
+                decision.policy_version, digest, previous_hash, event_hash,
+            ))
+        return event_id
+
+    def verify(self) -> bool:
+        previous_hash = _GENESIS
+        with self._connect() as db:
+            rows = db.execute("""
+                SELECT event_id, timestamp, action_id, actor, tool, operation, resource,
+                       effect, reason, policy_version, arguments_sha256, previous_hash, event_hash
+                FROM audit_events ORDER BY seq ASC
+            """).fetchall()
+
+        for row in rows:
+            (event_id, timestamp, action_id, actor, tool, operation, resource,
+             effect, reason, policy_version, digest, stored_previous, stored_hash) = row
+            if stored_previous != previous_hash:
+                return False
+            payload = {
+                "event_id": event_id, "timestamp": timestamp, "action_id": action_id,
+                "actor": actor, "tool": tool, "operation": operation, "resource": resource,
+                "effect": effect, "reason": reason, "policy_version": policy_version,
+                "arguments_sha256": digest, "previous_hash": stored_previous,
+            }
+            calculated = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
+            if calculated != stored_hash:
+                return False
+            previous_hash = stored_hash
+        return True
