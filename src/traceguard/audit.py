@@ -58,10 +58,13 @@ class SQLiteAuditLog:
         digest = self._arguments_digest(request.arguments)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute(
-                "SELECT event_hash FROM audit_events ORDER BY seq DESC LIMIT 1"
-            ).fetchone()
-            previous_hash = row[0] if row else _GENESIS
+            existing_rows = db.execute(
+                "SELECT " + ", ".join(_EVENT_COLUMNS)
+                + " FROM audit_events ORDER BY seq ASC"
+            ).fetchall()
+            if not self._verify_rows(existing_rows):
+                raise ValueError("refusing to append to an invalid audit chain")
+            previous_hash = existing_rows[-1][-1] if existing_rows else _GENESIS
             payload = {
                 "event_id": event_id, "timestamp": timestamp,
                 "action_id": request.action_id, "actor": request.actor,
