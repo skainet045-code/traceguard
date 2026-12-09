@@ -19,7 +19,7 @@ The integration must route every sensitive tool call through TraceGuard. A calle
 Requires Python 3.11+.
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,mcp]"
 pytest
 ```
 
@@ -79,12 +79,17 @@ Report vulnerabilities privately to the repository owner; do not publish exploit
 
 `MCPToolAdapter` provides an SDK-neutral boundary for MCP server handlers. The host registers a handler using the MCP SDK version it runs, then calls `adapter.invoke(context=trusted_context, arguments=validated_arguments, upstream=...)`. Configure `actor_resolver` to extract identity from authenticated host/session context; never accept actor identity from model-supplied arguments. The adapter evaluates and audits before invoking upstream, and only explicit `allow` reaches the upstream callable. `deny`, `require_approval`, missing identity, and resolver errors do not forward. This is an integration primitive, not a complete MCP proxy; every path to the underlying tool must pass through it. See `src/traceguard/mcp_adapter.py` and its fake-upstream tests.
 
+## Official MCP Python SDK demo
+
+The repository includes a runnable integration using the official MCP Python SDK v2 and its Streamable HTTP transport. Install the optional extra with `python -m pip install -e ".[dev,mcp]"`, then run `python examples/mcp_sdk_server.py`. The local demo listens on `127.0.0.1:8000`; use bearer token `traceguard-demo-alice` for an allowed request and `traceguard-demo-bob` for a policy-denied request. The demo uses hard-coded fake tokens and a fake upstream backend: **never expose it publicly or reuse those tokens**. Replace the verifier with a real JWT verifier or token-introspection integration before deployment. SDK-level HTTP tests run in CI.
+
 ## Project documents
 
 - [Market and buyer research](docs/market-and-buyers.md)
 - [Customer discovery interview script](docs/customer-discovery-script.md)
 - [Architecture and threat model](docs/architecture-and-threat-model.md)
 - [MCP integration and trust boundary](docs/mcp-integration.md)
+- [Official MCP SDK demo](examples/mcp_sdk_server.py)
 
 ## Roadmap
 
