@@ -64,3 +64,10 @@ def test_policy_test_suite_rejects_unknown_fields(tmp_path):
     path.write_text(json.dumps({"cases": [], "ignore_errors": True}), encoding="utf-8")
     with pytest.raises(ValueError, match="unknown policy test fields"):
         run_policy_tests(PolicyEngine([]), path)
+
+
+def test_policy_test_suite_rejects_duplicate_json_keys(tmp_path):
+    path = tmp_path / "cases.json"
+    path.write_text('{"cases": [], "cases": [{"expect": "allow"}]}', encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        run_policy_tests(PolicyEngine([]), path)
