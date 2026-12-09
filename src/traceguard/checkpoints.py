@@ -1,7 +1,6 @@
 """Ed25519 checkpoints for independently anchoring the local audit chain."""
 
 import base64
-import hashlib
 import json
 from datetime import datetime, timezone
 from typing import Any, Mapping
@@ -78,7 +77,7 @@ def verify_checkpoint(checkpoint: Mapping[str, Any], public_key: bytes) -> bool:
         "format", "created_at", "event_count", "chain_head",
         "last_event_timestamp", "last_policy_version", "signature",
     }
-    if set(checkpoint) != expected:
+    if not isinstance(checkpoint, Mapping) or set(checkpoint) != expected:
         return False
     if checkpoint.get("format") != "traceguard-audit-checkpoint-v1":
         return False
@@ -92,6 +91,6 @@ def verify_checkpoint(checkpoint: Mapping[str, Any], public_key: bytes) -> bool:
         body = {key: checkpoint[key] for key in expected if key != "signature"}
         PublicKey.from_public_bytes(public_key).verify(signature, _canonical(body))
         return True
-    except (ValueError, TypeError, KeyError, Exception) as exc:
+    except Exception:
         # InvalidSignature and malformed base64 are both verification failures.
         return False
