@@ -157,6 +157,7 @@ See [SECURITY.md](SECURITY.md).
 
 - [Market and buyer research](docs/market-and-buyers.md)
 - [Customer discovery interview script](docs/customer-discovery-script.md)
+- [First design-partner pilot plan](docs/first-pilot-checklist.md)
 - [Architecture and threat model](docs/architecture-and-threat-model.md)
 - [MCP integration and trust boundary](docs/mcp-integration.md)
 - [Official MCP SDK demo and security notes](docs/mcp-sdk-demo.md)
