@@ -75,7 +75,11 @@ A digest can still reveal equality/correlation and may be guessable for low-entr
 
 Report vulnerabilities privately to the repository owner; do not publish exploit details in an issue.
 
-## MCP integration boundary\n\n`MCPToolAdapter` provides an SDK-neutral boundary for MCP server handlers. The host registers a handler using the MCP SDK version it runs, then calls `adapter.invoke(context=trusted_context, arguments=validated_arguments, upstream=...)`. Configure `actor_resolver` to extract identity from authenticated host/session context; never accept actor identity from model-supplied arguments. The adapter evaluates and audits before invoking upstream, and only explicit `allow` reaches the upstream callable. `deny`, `require_approval`, missing identity, and resolver errors do not forward. This is an integration primitive, not a complete MCP proxy; every path to the underlying tool must pass through it. See `src/traceguard/mcp_adapter.py` and its fake-upstream tests.\n\n## Project documents
+## MCP integration boundary
+
+`MCPToolAdapter` provides an SDK-neutral boundary for MCP server handlers. The host registers a handler using the MCP SDK version it runs, then calls `adapter.invoke(context=trusted_context, arguments=validated_arguments, upstream=...)`. Configure `actor_resolver` to extract identity from authenticated host/session context; never accept actor identity from model-supplied arguments. The adapter evaluates and audits before invoking upstream, and only explicit `allow` reaches the upstream callable. `deny`, `require_approval`, missing identity, and resolver errors do not forward. This is an integration primitive, not a complete MCP proxy; every path to the underlying tool must pass through it. See `src/traceguard/mcp_adapter.py` and its fake-upstream tests.
+
+## Project documents
 
 - [Market and buyer research](docs/market-and-buyers.md)
 - [Customer discovery interview script](docs/customer-discovery-script.md)
@@ -84,7 +88,8 @@ Report vulnerabilities privately to the repository owner; do not publish exploit
 
 ## Roadmap
 
-- [x] Deterministic policy evaluation with default-deny\n- [x] Strict JSON policy loader (rejects unknown fields)
+- [x] Deterministic policy evaluation with default-deny
+- [x] Strict JSON policy loader (rejects unknown fields)
 - [x] Guarded execution wrapper
 - [x] Local hash-linked audit log
 - [x] Unit tests and CI
