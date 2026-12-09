@@ -107,3 +107,38 @@ def test_guard_without_authority_still_fails_closed(tmp_path):
     )
     with pytest.raises(ApprovalRequired):
         guard.execute(request(), lambda: pytest.fail("must not run"))
+
+
+
+def test_grant_expiry_is_enforced(tmp_path, monkeypatch):
+    import traceguard.approvals as approvals
+
+    now = [1_800_000_000]
+    monkeypatch.setattr(approvals.time, "time", lambda: now[0])
+    auth = authority(tmp_path)
+    req = request()
+    token = auth.issue(req, decision(), expires_in_seconds=5)
+    now[0] += 5
+    with pytest.raises(ApprovalError, match="expired"):
+        auth.consume(token, req, decision())
+
+
+def test_signed_token_with_duplicate_json_keys_is_rejected(tmp_path):
+    import base64
+    import hashlib
+    import hmac
+
+    auth = authority(tmp_path)
+    body = (
+        b'{"v":1,"v":1,"request_sha256":"unused","matched_rules":[],'
+        b'"policy_version":"policy-2","issued_at":1800000000,'
+        b'"expires_at":1800000300,"nonce":"duplicate-key-test"}'
+    )
+    signature = hmac.new(b"k" * 32, body, hashlib.sha256).digest()
+    token = (
+        base64.urlsafe_b64encode(body).rstrip(b"=").decode("ascii")
+        + "."
+        + base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+    )
+    with pytest.raises(ApprovalError, match="malformed"):
+        auth.consume(token, request(), decision())
