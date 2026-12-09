@@ -14,6 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+mcp = ["mcp>=2.0,<3"]
 
 [project.scripts]
 traceguard = "traceguard.cli:main"
