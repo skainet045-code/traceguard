@@ -2,11 +2,11 @@
 
 **Portable policy decisions and CI tests for AI-agent tool calls.**
 
-TraceGuard is a small Python policy enforcement library that evaluates a proposed
+TraceGuard is a Python policy enforcement library that evaluates a proposed
 tool action before it reaches the underlying tool. It supports explicit
 `allow`, `deny`, and `require_approval` decisions, guarded execution,
-single-use approval grants, local audit evidence, static policy linting, and a
-JSON policy regression test runner.
+immutable action snapshots, single-use approval grants, local audit evidence,
+static policy linting, and a JSON policy regression test runner.
 
 > Early developer preview. Not a certified security product. It is not a
 > replacement for OS isolation, IAM, application authorization, network
@@ -40,7 +40,8 @@ traceguard lint --policy examples/policy.json --strict
 traceguard test --policy examples/policy.json --cases examples/policy-tests.json
 ```
 
-Create a guard and route the actual operation through `execute`:
+Create a guard and use the bound API so the operation consumes the exact
+immutable arguments that policy evaluated:
 
 ```python
 from traceguard import ActionRequest, Guard, SQLiteAuditLog, load_policy
@@ -52,19 +53,27 @@ request = ActionRequest(
     tool="github",
     operation="read",
     resource="repo:acme/docs",
-    arguments={"branch": "main"},
+    arguments={"repository": "acme/docs", "branch": "main"},
 )
 
-result = guard.execute(
+result = guard.execute_bound(
     request,
-    lambda: github_client.read_repo("acme/docs"),
+    lambda checked: github_client.read_repo(
+        checked.arguments["repository"],
+        branch=checked.arguments["branch"],
+    ),
 )
 ```
 
+Every `ActionRequest` detaches and freezes nested arguments. The callback
+receives the same snapshot used for policy evaluation, approval binding and
+audit hashing. Do not close over a second mutable copy of security-relevant
+arguments. The compatibility API `execute()` still exists, but cannot protect
+against values captured in an external closure.
+
 Do not call `check()` and then independently call the tool: that creates a
-check/use gap. Route the actual callable through `Guard.execute()`. The
-integration must ensure every sensitive path to the underlying tool crosses
-this boundary; direct calls can bypass it.
+check/use gap. Route the actual callable through the bound execution boundary.
+Direct calls to the underlying tool can still bypass TraceGuard.
 
 ## Policy semantics
 
@@ -87,7 +96,7 @@ See [policy linting](docs/policy-linting.md).
 
 ## Human approval grants
 
-When policy returns `require_approval`, `Guard.execute()` does not run the
+When policy returns `require_approval`, guarded execution does not run the
 operation unless it receives a valid grant from a configured
 `ApprovalAuthority`. Grants are HMAC-signed, short-lived, bound to the exact
 action and current policy, and consumed once using a SQLite nonce store.
@@ -148,14 +157,19 @@ arguments.
 
 ## MCP integration
 
-`MCPToolAdapter` is an SDK-neutral adapter for handlers; the repository also
-contains a runnable example using the official MCP Python SDK v2 and
-Streamable HTTP. The example derives the actor from the SDK-verified access
-token context, never model arguments. Its static bearer tokens and fake
+`MCPToolAdapter.invoke_bound()` forwards the immutable checked arguments to
+the upstream handler, rather than relying on a closure over mutable caller
+data. The original `invoke()` method remains for compatibility; prefer the
+bound method for security-sensitive integrations.
+
+The repository also contains a runnable example using the official MCP Python
+SDK v2 and Streamable HTTP. The example derives the actor from the SDK-verified
+access token context, never model arguments. Its static bearer tokens and fake
 backend are demo fixtures only: never expose the demo publicly or reuse those
 tokens. Replace its verifier with your real JWT verification or token
 introspection. The HTTP SDK path is tested in CI. See
-[MCP integration](docs/mcp-integration.md) and
+[MCP integration](docs/mcp-integration.md),
+[immutable request execution](docs/immutable-request-execution.md), and
 [the SDK demo notes](docs/mcp-sdk-demo.md).
 
 ## OpenTelemetry
@@ -174,17 +188,19 @@ never exported. Telemetry failures are isolated from enforcement. See
 ## Security boundaries and limitations
 
 1. TraceGuard governs only calls routed through its execution boundary.
-2. It does not sandbox tools, constrain operating-system permissions, or
+2. Bound execution reduces accidental argument TOCTOU bugs but cannot protect
+   legacy callbacks that close over mutable external state.
+3. It does not sandbox tools, constrain operating-system permissions, or
    prevent network access.
-3. It does not authenticate users; the host must supply trusted identity.
-4. Approval grants do not establish human intent. The integrating application
+4. It does not authenticate users; the host must supply trusted identity.
+5. Approval grants do not establish human intent. The integrating application
    must protect the issuer, key and approver workflow.
-5. SQLite audit and nonce stores are local state, not immutable or
+6. SQLite audit and nonce stores are local state, not immutable or
    tamper-proof storage. Replay protection is shared only by processes using
    the same protected nonce database.
-6. It does not replace IAM, application-level authorization, least-privilege
+7. It does not replace IAM, application-level authorization, least-privilege
    credentials, isolation, or network controls.
-7. A successful policy decision is not proof that the requested operation
+8. A successful policy decision is not proof that the requested operation
    itself is safe.
 
 Report vulnerabilities privately; do not publish exploit details in an issue.
@@ -197,6 +213,7 @@ See [SECURITY.md](SECURITY.md).
 - [First design-partner pilot plan](docs/first-pilot-checklist.md)
 - [Paid design-partner pilot offer](docs/paid-pilot-offer.md)
 - [Architecture and threat model](docs/architecture-and-threat-model.md)
+- [Immutable request snapshots and bound execution](docs/immutable-request-execution.md)
 - [MCP integration and trust boundary](docs/mcp-integration.md)
 - [Official MCP SDK demo and security notes](docs/mcp-sdk-demo.md)
 - [Policy linting](docs/policy-linting.md)
@@ -208,7 +225,8 @@ See [SECURITY.md](SECURITY.md).
 
 - [x] Deterministic policy evaluation with default-deny and deny-overrides
 - [x] Strict JSON policy loader (unknown and duplicate keys rejected)
-- [x] Guarded execution wrapper
+- [x] Immutable action request snapshots and bound execution API
+- [x] MCP bound forwarding of policy-checked arguments
 - [x] Static policy linter for broad allow rules
 - [x] Local hash-linked audit log, verification CLI and verified JSONL export
 - [x] Signed, expiring, action-bound, single-use approval grants
