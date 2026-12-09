@@ -1,0 +1,48 @@
+{
+  "cases": [
+    {
+      "name": "GitHub read is allowed",
+      "request": {
+        "actor": "support-agent",
+        "tool": "github",
+        "operation": "read",
+        "resource": "repo:acme/docs"
+      },
+      "expect": "allow",
+      "matched_rules": ["github-read"]
+    },
+    {
+      "name": "GitHub delete requires approval",
+      "request": {
+        "actor": "support-agent",
+        "tool": "github",
+        "operation": "delete",
+        "resource": "repo:acme/docs"
+      },
+      "expect": "require_approval",
+      "matched_rules": ["github-delete-approval"]
+    },
+    {
+      "name": "Shell is denied",
+      "request": {
+        "actor": "support-agent",
+        "tool": "shell",
+        "operation": "execute",
+        "resource": "host:local"
+      },
+      "expect": "deny",
+      "matched_rules": ["deny-shell"]
+    },
+    {
+      "name": "Unmatched tool is default-denied",
+      "request": {
+        "actor": "support-agent",
+        "tool": "browser",
+        "operation": "navigate",
+        "resource": "site:example"
+      },
+      "expect": "deny",
+      "matched_rules": []
+    }
+  ]
+}
