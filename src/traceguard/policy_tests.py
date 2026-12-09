@@ -52,7 +52,7 @@ def run_policy_tests(policy: PolicyEngine, cases_path: str | Path) -> tuple[int,
         if not {"actor", "tool", "operation", "resource"} <= set(request_data):
             raise ValueError(f"{name}: request requires actor, tool, operation, and resource")
         expected = case.get("expect")
-        if expected not in _EXPECTED_EFFECTS:
+        if not isinstance(expected, str) or expected not in _EXPECTED_EFFECTS:
             raise ValueError(f"{name}: expect must be one of {sorted(_EXPECTED_EFFECTS)}")
         expected_rules = case.get("matched_rules")
         if expected_rules is not None and (
