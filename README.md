@@ -152,10 +152,14 @@ introspection. The HTTP SDK path is tested in CI. See
 ## OpenTelemetry
 
 Optionally emit policy decision spans to the OpenTelemetry pipeline already
-used by your application. Install `.[otel]`, configure the SDK/exporter in
-the host, and pass `OpenTelemetryObserver()` to `Guard`. Request identity
-attributes are off by default; raw arguments and their digests are never
-exported. Telemetry failures are isolated from enforcement. See
+used by your application. Install `.[otel]` when the host configures the SDK,
+or `.[otel-otlp]` for the bundled OTLP/HTTP SDK and exporter dependencies.
+The runnable `python examples/otel_otlp_demo.py` example reads the standard
+`OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` environment
+settings; no vendor endpoint or credentials are hard-coded. This can feed an
+OTLP-compatible collector or backend such as Grafana/Tempo or Jaeger. Request
+identity attributes are off by default; raw arguments and their digests are
+never exported. Telemetry failures are isolated from enforcement. See
 [OpenTelemetry integration](docs/opentelemetry.md).
 
 
@@ -202,7 +206,7 @@ See [SECURITY.md](SECURITY.md).
 - [x] Official MCP Python SDK v2 HTTP demo and integration tests
 - [x] JSON policy regression test harness and CI command
 - [ ] External signed audit checkpointing
-- [ ] OpenTelemetry events/export
+- [x] OpenTelemetry policy-decision spans and optional OTLP/HTTP exporter example
 - [ ] Buyer-validated gateway/framework integrations
 - [ ] Stable release after independent integration review
 
