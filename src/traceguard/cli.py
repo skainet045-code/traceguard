@@ -103,7 +103,13 @@ def main() -> None:
                 Path(args.checkpoint).read_text(encoding="utf-8"),
                 object_pairs_hook=_no_duplicate_keys,
             )
-            public_key = Path(args.public_key).read_bytes()\n            if args.db and not Path(args.db).is_file():\n                raise FileNotFoundError(f"audit database does not exist: {args.db}")\n            valid = (\n                verify_checkpoint_against_log(document, public_key, SQLiteAuditLog(args.db))\n                if args.db else verify_checkpoint(document, public_key)\n            )
+            public_key = Path(args.public_key).read_bytes()
+            if args.db and not Path(args.db).is_file():
+                raise FileNotFoundError(f"audit database does not exist: {args.db}")
+            valid = (
+                verify_checkpoint_against_log(document, public_key, SQLiteAuditLog(args.db))
+                if args.db else verify_checkpoint(document, public_key)
+            )
         except (OSError, ValueError, TypeError, RuntimeError) as exc:
             print(f"Checkpoint verification error: {exc}", file=sys.stderr)
             sys.exit(2)
