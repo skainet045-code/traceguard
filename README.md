@@ -5,8 +5,8 @@
 TraceGuard is a small Python policy enforcement library that evaluates a proposed
 tool action before it reaches the underlying tool. It supports explicit
 `allow`, `deny`, and `require_approval` decisions, guarded execution,
-single-use approval grants, local audit evidence, and a JSON policy regression
-test runner.
+single-use approval grants, local audit evidence, static policy linting, and a
+JSON policy regression test runner.
 
 > Early developer preview. Not a certified security product. It is not a
 > replacement for OS isolation, IAM, application authorization, network
@@ -36,6 +36,7 @@ Requires Python 3.11+.
 ```bash
 python -m pip install -e ".[dev,mcp]"
 pytest
+traceguard lint --policy examples/policy.json --strict
 traceguard test --policy examples/policy.json --cases examples/policy-tests.json
 ```
 
@@ -75,6 +76,14 @@ this boundary; direct calls can bypass it.
 - Policy order does not weaken a deny rule.
 - The JSON loader rejects unknown and duplicate keys.
 - Keep policies in version control and review changes like application code.
+
+## Static policy linting
+
+Run `traceguard lint --policy policy.json` before regression tests. It flags
+unrestricted allow rules as errors and wildcard-scoped allow rules as warnings.
+Use `--strict` to make warnings fail CI. The linter is intentionally
+conservative: it does not prove a policy safe or solve arbitrary glob overlap.
+See [policy linting](docs/policy-linting.md).
 
 ## Human approval grants
 
@@ -162,7 +171,6 @@ identity attributes are off by default; raw arguments and their digests are
 never exported. Telemetry failures are isolated from enforcement. See
 [OpenTelemetry integration](docs/opentelemetry.md).
 
-
 ## Security boundaries and limitations
 
 1. TraceGuard governs only calls routed through its execution boundary.
@@ -191,6 +199,7 @@ See [SECURITY.md](SECURITY.md).
 - [Architecture and threat model](docs/architecture-and-threat-model.md)
 - [MCP integration and trust boundary](docs/mcp-integration.md)
 - [Official MCP SDK demo and security notes](docs/mcp-sdk-demo.md)
+- [Policy linting](docs/policy-linting.md)
 - [Policy regression testing](docs/policy-testing.md)
 - [One-time approval grants](docs/approval-grants.md)
 - [Runnable approval demo](docs/approval-demo.md)
@@ -200,6 +209,7 @@ See [SECURITY.md](SECURITY.md).
 - [x] Deterministic policy evaluation with default-deny and deny-overrides
 - [x] Strict JSON policy loader (unknown and duplicate keys rejected)
 - [x] Guarded execution wrapper
+- [x] Static policy linter for broad allow rules
 - [x] Local hash-linked audit log, verification CLI and verified JSONL export
 - [x] Signed, expiring, action-bound, single-use approval grants
 - [x] SDK-neutral MCP tool-call adapter
@@ -215,6 +225,7 @@ See [SECURITY.md](SECURITY.md).
 ```bash
 python -m pip install -e ".[dev,mcp]"
 pytest
+traceguard lint --policy examples/policy.json --strict
 traceguard test --policy examples/policy.json --cases examples/policy-tests.json
 ```
 
