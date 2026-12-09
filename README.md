@@ -227,6 +227,7 @@ See [SECURITY.md](SECURITY.md).
 - [One-time approval grants](docs/approval-grants.md)
 - [Signed audit checkpoints](docs/audit-checkpoints.md)
 - [Runnable approval demo](docs/approval-demo.md)
+- [Installation and import troubleshooting](docs/troubleshooting.md)
 
 ## Roadmap
 
