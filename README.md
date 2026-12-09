@@ -80,6 +80,11 @@ A digest can still reveal equality/correlation and may be guessable for low-entr
 
 Report vulnerabilities privately to the repository owner; do not publish exploit details in an issue.
 
+## Project documents
+
+- [Market and buyer research](docs/market-and-buyers.md)
+- [Architecture and threat model](docs/architecture-and-threat-model.md)
+
 ## Roadmap
 
 - [x] Deterministic policy evaluation with default-deny
