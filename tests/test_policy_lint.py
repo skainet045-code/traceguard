@@ -1,12 +1,9 @@
-import pytest
-
-from traceguard import PolicyEngine, PolicyRule
+from traceguard import ActionRequest, PolicyEngine, PolicyRule
 from traceguard.policy_lint import lint_policy
 
 
 def test_lint_flags_unrestricted_allow_as_error():
-    policy = PolicyEngine([PolicyRule("allow")])
-    findings = lint_policy(policy)
+    findings = lint_policy(PolicyEngine([PolicyRule("allow")]))
     assert len(findings) == 1
     assert findings[0].code == "unrestricted-allow"
     assert findings[0].severity == "error"
@@ -37,11 +34,9 @@ def test_lint_ignores_exactly_scoped_allows_and_broad_denies():
 
 def test_lint_does_not_change_policy_decisions():
     policy = PolicyEngine([PolicyRule("allow", tool="crm")])
-    before = policy.evaluate(__import__("traceguard").ActionRequest(
+    request = ActionRequest(
         actor="agent", tool="crm", operation="read", resource="account:42"
-    ))
+    )
+    before = policy.evaluate(request)
     lint_policy(policy)
-    after = policy.evaluate(__import__("traceguard").ActionRequest(
-        actor="agent", tool="crm", operation="read", resource="account:42"
-    ))
-    assert before == after
+    assert policy.evaluate(request) == before
