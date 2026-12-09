@@ -6,7 +6,10 @@ import sys
 from pathlib import Path
 
 from .audit import SQLiteAuditLog
-from .checkpoints import (\n    create_checkpoint, generate_key_pair, verify_checkpoint,\n    verify_checkpoint_against_log,\n)
+from .checkpoints import (
+    create_checkpoint, generate_key_pair, verify_checkpoint,
+    verify_checkpoint_against_log,
+)
 from .config import load_policy
 from .policy_lint import lint_policy
 from .policy_tests import run_policy_tests
