@@ -15,6 +15,10 @@ def main() -> None:
     verify = sub.add_parser("verify", help="verify the local audit hash chain")
     verify.add_argument("--db", default="traceguard.db", help="SQLite database path")
 
+    export = sub.add_parser("export", help="export a verified audit log as JSONL")
+    export.add_argument("--db", default="traceguard.db", help="SQLite database path")
+    export.add_argument("--output", required=True, help="destination JSONL file")
+
     test = sub.add_parser("test", help="run JSON policy regression cases")
     test.add_argument("--policy", required=True, help="policy JSON file")
     test.add_argument("--cases", required=True, help="policy test cases JSON file")
@@ -26,6 +30,13 @@ def main() -> None:
         print("Audit chain valid." if valid else "AUDIT CHAIN INVALID.")
         if not valid:
             sys.exit(1)
+    elif args.command == "export":
+        try:
+            count = SQLiteAuditLog(args.db).export_jsonl(args.output)
+        except (OSError, ValueError) as exc:
+            print(f"Audit export error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        print(f"Exported {count} verified audit events to {args.output}.")
     elif args.command == "test":
         try:
             policy = load_policy(args.policy)
