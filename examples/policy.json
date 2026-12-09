@@ -1,0 +1,22 @@
+{
+  "version": "2026-12-09",
+  "rules": [
+    {
+      "rule_id": "deny-shell",
+      "effect": "deny",
+      "tool": "shell"
+    },
+    {
+      "rule_id": "github-read",
+      "effect": "allow",
+      "tool": "github",
+      "operation": "read"
+    },
+    {
+      "rule_id": "github-delete-approval",
+      "effect": "require_approval",
+      "tool": "github",
+      "operation": "delete"
+    }
+  ]
+}
