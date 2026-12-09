@@ -61,10 +61,21 @@ Any bypass paths or unresolved limitations are documented and handed over.
 
 ## Payment and scheduling
 
-The fee is **€1,500** for the scope above. A proposed payment schedule is
-50% to reserve the start date and 50% after the agreed handoff. Payment method,
-invoice details, applicable taxes and final terms are confirmed directly
-before any work begins. No payment is collected by this repository.
+The pilot fee is **€1,500**, payable in USDT. The USDT amount is calculated
+from the EUR fee using the exchange rate agreed on the invoice date. The
+proposed payment schedule is 50% to reserve the start date and 50% after the
+agreed handoff.
+
+**Network: TRON (TRC20) only**
+
+**USDT receiving address:**
+`TXkGZ7837BzS6gXQ1qpqHzdiLaNPcqWfSi`
+
+Do not send USDT over ERC20, BEP20 or any other network to this address.
+Before transferring, the customer should verify the network and address
+against the invoice. Work begins after the agreed first payment is confirmed.
+Invoice details, applicable taxes and final terms are confirmed directly
+before work begins. No payment is collected by this repository.
 
 ## Technical transparency
 
