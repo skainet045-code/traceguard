@@ -15,11 +15,23 @@ _ALLOWED_REQUEST = {"actor", "tool", "operation", "resource", "arguments", "acti
 _EXPECTED_EFFECTS = {"allow", "deny", "require_approval"}
 
 
+def _reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def run_policy_tests(policy: PolicyEngine, cases_path: str | Path) -> tuple[int, int, list[str]]:
-    """Run a strict JSON policy test suite; return (passed, total, failures)."""
+    """Run a strict JSON test suite; return (passed, total, failures)."""
     try:
-        document: Any = json.loads(Path(cases_path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        document: Any = json.loads(
+            Path(cases_path).read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+        )
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError(f"cannot read policy test file: {exc}") from exc
 
     if not isinstance(document, dict):
