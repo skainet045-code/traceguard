@@ -42,7 +42,7 @@ def main() -> None:
                 action_id="otel-local-demo",
             )
         )
-        print(f"Policy decision: {decision.effect.value}")
+        print(f"Policy decision: {decision.effect}")
         print("Span exported through the configured OTLP/HTTP endpoint.")
     finally:
         provider.force_flush()
