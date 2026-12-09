@@ -148,8 +148,9 @@ metadata, hashes and policy decisions, but never raw tool arguments. Protect
 the exported file as security-sensitive operational data.
 
 The hash-linked log is **tamper-evident, not tamper-proof**. An attacker able
-to rewrite the complete database can recompute the chain. For stronger
-guarantees, export signed checkpoints to an independently controlled system.
+to rewrite the complete database can recompute the chain. For stronger evidence, create Ed25519-signed checkpoints and store them in an
+independently controlled system. A checkpoint stored beside the database is
+not an independent anchor. See [signed audit checkpoints](docs/audit-checkpoints.md).
 
 A digest can still reveal equality/correlation and may be guessable for
 low-entropy inputs. Do not send secrets or unnecessary personal data in action
@@ -218,7 +219,8 @@ See [SECURITY.md](SECURITY.md).
 - [Official MCP SDK demo and security notes](docs/mcp-sdk-demo.md)
 - [Policy linting](docs/policy-linting.md)
 - [Policy regression testing](docs/policy-testing.md)
-- [One-time approval grants](docs/approval-grants.md)\n- [Signed audit checkpoints](docs/audit-checkpoints.md)
+- [One-time approval grants](docs/approval-grants.md)
+- [Signed audit checkpoints](docs/audit-checkpoints.md)
 - [Runnable approval demo](docs/approval-demo.md)
 
 ## Roadmap
@@ -241,7 +243,7 @@ See [SECURITY.md](SECURITY.md).
 ## Development
 
 ```bash
-python -m pip install -e ".[dev,mcp]"
+python -m pip install -e ".[dev,mcp,signing]"
 pytest
 traceguard lint --policy examples/policy.json --strict
 traceguard test --policy examples/policy.json --cases examples/policy-tests.json
