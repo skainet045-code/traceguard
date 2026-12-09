@@ -74,3 +74,36 @@ def test_issue_requires_approval_decision_and_bounded_ttl(tmp_path):
 def test_short_key_is_rejected(tmp_path):
     with pytest.raises(ValueError):
         ApprovalAuthority(b"short", tmp_path / "approvals.db")
+
+
+def test_guard_executes_only_after_valid_approval(tmp_path):
+    from traceguard import Guard, PolicyEngine, PolicyRule, SQLiteAuditLog
+
+    req = request()
+    policy = PolicyEngine([
+        PolicyRule("require_approval", tool="github", operation="delete")
+    ])
+    authority = authority_for_guard = ApprovalAuthority(
+        b"z" * 32, tmp_path / "approval-state.db"
+    )
+    guard = Guard(policy, SQLiteAuditLog(tmp_path / "audit.db"), authority)
+    pending = policy.evaluate(req)
+    token = authority_for_guard.issue(req, pending)
+    called = []
+    assert guard.execute(
+        req, lambda: called.append("ran") or "ok", approval_token=token
+    ) == "ok"
+    assert called == ["ran"]
+    with pytest.raises(ApprovalError):
+        guard.execute(req, lambda: pytest.fail("replay must not run"), approval_token=token)
+
+
+def test_guard_without_authority_still_fails_closed(tmp_path):
+    from traceguard import ApprovalRequired, Guard, PolicyEngine, PolicyRule, SQLiteAuditLog
+
+    guard = Guard(
+        PolicyEngine([PolicyRule("require_approval", tool="github")]),
+        SQLiteAuditLog(tmp_path / "audit.db"),
+    )
+    with pytest.raises(ApprovalRequired):
+        guard.execute(request(), lambda: pytest.fail("must not run"))
