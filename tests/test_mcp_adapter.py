@@ -130,3 +130,42 @@ def test_mcp_adapter_rejects_non_mapping_arguments(tmp_path):
             arguments=[],  # type: ignore[arg-type]
             upstream=lambda: None,
         ))
+
+
+
+def test_mcp_adapter_propagates_upstream_error_without_fallback(tmp_path):
+    adapter = make_adapter(
+        tmp_path, [PolicyRule("allow", actor="service-user", tool="filesystem")]
+    )
+    calls = []
+
+    async def upstream():
+        calls.append("called")
+        raise RuntimeError("upstream unavailable")
+
+    with pytest.raises(RuntimeError, match="upstream unavailable"):
+        asyncio.run(adapter.invoke(
+            context=TrustedContext("service-user"),
+            arguments={"workspace": "docs"},
+            upstream=upstream,
+        ))
+    assert calls == ["called"]
+
+
+def test_mcp_adapter_propagates_cancellation_without_retry(tmp_path):
+    adapter = make_adapter(
+        tmp_path, [PolicyRule("allow", actor="service-user", tool="filesystem")]
+    )
+    calls = []
+
+    async def upstream():
+        calls.append("called")
+        raise asyncio.CancelledError()
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(adapter.invoke(
+            context=TrustedContext("service-user"),
+            arguments={"workspace": "docs"},
+            upstream=upstream,
+        ))
+    assert calls == ["called"]
