@@ -2,7 +2,7 @@
 from .approvals import ApprovalAuthority, ApprovalError
 from .audit import SQLiteAuditLog
 from .config import load_policy
-from .checkpoints import create_checkpoint, generate_key_pair, verify_checkpoint
+from .checkpoints import (\n    create_checkpoint, generate_key_pair, verify_checkpoint,\n    verify_checkpoint_against_log,\n)
 from .guard import Guard, PolicyDenied, ApprovalRequired
 from .models import ActionRequest, Decision
 from .policy import PolicyEngine, PolicyRule
@@ -14,5 +14,5 @@ __all__ = [
     "Guard", "PolicyDenied", "ApprovalRequired", "SQLiteAuditLog",
     "ApprovalAuthority", "ApprovalError", "OpenTelemetryObserver",
     "PolicyFinding", "lint_policy", "create_checkpoint", "generate_key_pair",
-    "verify_checkpoint",
+    "verify_checkpoint", "verify_checkpoint_against_log",
 ]
