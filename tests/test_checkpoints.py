@@ -63,3 +63,43 @@ def test_checkpoint_rejects_wrong_key_lengths(tmp_path):
     assert not verify_checkpoint({}, public)
     with pytest.raises(ValueError, match="32 raw bytes"):
         verify_checkpoint({}, b"short")
+
+
+def test_checkpoint_matches_database_prefix_and_allows_later_appends(tmp_path):
+    private, public = generate_key_pair()
+    log = SQLiteAuditLog(tmp_path / "audit.db")
+    _append(log)
+    checkpoint = create_checkpoint(log, private)
+    _append(log)
+    from traceguard.checkpoints import verify_checkpoint_against_log
+    assert verify_checkpoint_against_log(checkpoint, public, log)
+
+
+def test_checkpoint_detects_rewritten_but_rehashed_history(tmp_path):
+    import hashlib
+    from traceguard.audit import _EVENT_COLUMNS, _canonical
+    from traceguard.checkpoints import verify_checkpoint_against_log
+
+    private, public = generate_key_pair()
+    log = SQLiteAuditLog(tmp_path / "audit.db")
+    _append(log)
+    checkpoint = create_checkpoint(log, private)
+
+    # Simulate an attacker rewriting one event and recomputing a locally valid chain.
+    with log._connect() as db:
+        row = db.execute(
+            "SELECT " + ", ".join(_EVENT_COLUMNS) + " FROM audit_events ORDER BY seq"
+        ).fetchone()
+        values = dict(zip(_EVENT_COLUMNS, row))
+        values["reason"] = "rewritten"
+        payload = {key: values[key] for key in _EVENT_COLUMNS[:-1]}
+        values["event_hash"] = hashlib.sha256(
+            _canonical(payload).encode("utf-8")
+        ).hexdigest()
+        db.execute(
+            "UPDATE audit_events SET reason = ?, event_hash = ? WHERE event_id = ?",
+            (values["reason"], values["event_hash"], values["event_id"]),
+        )
+
+    assert log.verify()  # The attacker rebuilt a self-consistent local chain.
+    assert not verify_checkpoint_against_log(checkpoint, public, log)
