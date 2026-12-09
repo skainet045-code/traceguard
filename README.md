@@ -78,6 +78,7 @@ Report vulnerabilities privately to the repository owner; do not publish exploit
 ## Project documents
 
 - [Market and buyer research](docs/market-and-buyers.md)
+- [Customer discovery interview script](docs/customer-discovery-script.md)
 - [Architecture and threat model](docs/architecture-and-threat-model.md)
 
 ## Roadmap
