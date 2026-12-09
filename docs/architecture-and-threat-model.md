@@ -81,7 +81,7 @@ execution.
 | Approval grant is altered or reused | HMAC signature, action/policy binding, expiry, atomic SQLite nonce | Key compromise or nonce DB rollback/tampering is out of scope |
 | Raw tool arguments leak through logs | Store digest, not raw arguments | Digest may reveal equality or low-entropy values |
 | Policy JSON contains duplicate keys | Loader rejects duplicate and unknown keys | Policy file integrity and deployment controls remain external |
-| Audit row is edited | Hash-chain verification | Whole DB can be rewritten and re-hashed |
+| Audit row is edited | Hash-chain verification; append refuses to continue if existing rows fail verification | Whole DB can be rewritten and re-hashed; a privileged attacker can still replace the DB and its chain |
 | Concurrent local writes | SQLite transaction with BEGIN IMMEDIATE | Multi-host/distributed audit store not supported |
 | Spoofed actor identity | MCP example reads SDK-verified token context | Host must implement real token verification and scope/audience checks |
 | Tool credential theft | Not solved in core | Use scoped credentials and keep secrets outside agent context |
@@ -134,10 +134,13 @@ The SQLite audit log stores the decision, request metadata, policy version,
 timestamps, argument digest and previous/event hashes. Raw argument values
 are not persisted by default.
 
-The chain is tamper-evident, not tamper-proof. A privileged attacker who can
-rewrite the entire database can recompute the chain. Ed25519-signed checkpoints
-are available: creation verifies the chain, and verification uses only a
-public key. Checkpoints must be copied to independently controlled storage;
+The chain is tamper-evident, not tamper-proof. Each append verifies the
+existing chain inside the same write transaction and refuses to extend a chain
+that already fails verification. This prevents normal application writes from
+silently continuing after detectable row edits. A privileged attacker who can
+rewrite the entire database can still recompute the chain. Ed25519-signed
+checkpoints are available: creation verifies the chain, and verification uses
+only a public key. Checkpoints must be copied to independently controlled storage;
 a local file beside the database is not an independent anchor. A compromised
 signing key permits forged checkpoints. See [signed audit checkpoints](audit-checkpoints.md).
 
